@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+    <title>NIVARA stylesheet restore check</title>
+    <style>
+      body { font: 14px/1.5 ui-monospace, Menlo, monospace; margin: 24px; background: #0b1622; color: #d8e6ef; }
+      h1 { font-size: 16px; }
+      .pass { color: #8bd450; }
+      .fail { color: #ff5d73; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <h1>NIVARA stylesheet restore check — every page loads its original CSS set</h1>
+    <pre id="out"></pre>
+
+    <script type="module">
+      // Asserts the exact pre-corruption <link> block for each root page and
+      // that every stylesheet URL answers 200. Failures log with console.error
+      // so RIFT's browser check (which fails on any console error) proves the
+      // restored markup, not this harness's claim.
+      const out = document.getElementById("out");
+      const results = [];
+      const record = (name, ok, detail = "") => {
+        results.push({ name, ok });
+        const line = document.createElement("div");
+        line.className = ok ? "pass" : "fail";
+        line.textContent = `${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`;
+        out.append(line);
+        if (ok) console.log(`CSS PASS: ${name} ${detail}`);
+        else console.error(`CSS FAIL: ${name} — ${detail}`);
+      };
+
+      const SHEETS = {
+        "index.html": ["style", "animations", "responsive", "pages"],
+        "login.html": ["style", "animations", "pages", "auth"],
+        "authority.html": ["style", "animations", "pages", "auth"],
+        "console.html": ["style", "animations", "responsive", "pages", "console"],
+        "map.html": ["style", "animations", "responsive", "pages"],
+        "report.html": ["style", "animations", "responsive", "pages"],
+        "my-reports.html": ["style", "animations", "responsive", "pages"],
+      };
+      const VERSION = "?v=20261020e";
+      const LINK_RE = /<link rel="stylesheet" href="css\/([a-z]+)\.css\?v=20261020e" \/>/g;
+
+      for (const [page, expected] of Object.entries(SHEETS)) {
+        try {
+          const html = await (await fetch(`/${page}`)).text();
+          const found = [...html.matchAll(LINK_RE)].map((m) => m[1]);
+          const ok = found.length === expected.length && found.every((s, i) => s === expected[i]);
+          record(`${page} carries its original stylesheet set`, ok,
+            ok ? found.join(", ") : `found [${found.join(", ")}] expected [${expected.join(", ")}]`);
+          record(`${page} has no corrupted markup`, !/SCALAR\(/.test(html));
+        } catch (err) {
+          record(`${page} stylesheet links`, false, err.message);
+        }
+      }
+
+      const names = [...new Set(Object.values(SHEETS).flat())];
+      for (const name of names) {
+        try {
+          const res = await fetch(`/css/${name}.css${VERSION}`);
+          record(`css/${name}.css answers`, res.ok, `HTTP ${res.status}`);
+        } catch (err) {
+          record(`css/${name}.css answers`, false, err.message);
+        }
+      }
+
+      // The restored stylesheet must actually apply to a live document.
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = `/css/style.css${VERSION}`;
+      document.head.append(link);
+      await new Promise((resolve) => { link.onload = resolve; link.onerror = resolve; setTimeout(resolve, 3000); });
+      const sheet = [...document.styleSheets].find((s) => s.href && s.href.includes("/css/style.css"));
+      let rules = 0;
+      try { rules = sheet ? sheet.cssRules.length : 0; } catch { rules = -1; }
+      record("style.css loads with readable rules", rules > 0, `${rules} rules`);
+      // style.css:36 paints the canvas on `html` (--bg-0 = #02060a).
+      const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+      record("style.css paints the page", htmlBg === "rgb(2, 6, 10)", `html background ${htmlBg}`);
+
+      const failed = results.filter((r) => !r.ok).length;
+      const summary = `stylesheet restore: ${results.length - failed}/${results.length} checks passed`;
+      document.title = failed ? `FAIL — ${summary}` : `PASS — ${summary}`;
+      if (failed) console.error(summary);
+      else console.log(summary);
+    </script>
+  </body>
+</html>

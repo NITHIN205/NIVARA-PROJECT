@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+    <title>NIVARA smoke test</title>
+    <style>
+      body { font: 14px/1.5 ui-monospace, Menlo, monospace; margin: 24px; background: #0b1622; color: #d8e6ef; }
+      h1 { font-size: 16px; }
+      .pass { color: #8bd450; }
+      .fail { color: #ff5d73; font-weight: 700; }
+      #mapbox { width: 480px; height: 260px; border: 1px solid #29435a; margin-top: 12px; }
+      #acHost { position: relative; width: 320px; margin-top: 12px; }
+      #acHost input { width: 100%; padding: 8px; background: #101f2d; color: #d8e6ef; border: 1px solid #29435a; }
+      iframe { width: 960px; height: 700px; border: 1px solid #29435a; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>NIVARA smoke test — map, report list, address search</h1>
+    <pre id="out"></pre>
+    <div id="mapbox" aria-label="fallback map box"></div>
+    <div id="acHost" class="autocomplete-host">
+      <input id="acInput" class="form-control" placeholder="address under test" autocomplete="off" />
+    </div>
+    <div id="frameHost"></div>
+
+    <script type="module">
+      // Every assertion below reports with console.error on failure and
+      // console.log on success, so RIFT's browser check (which fails on any
+      // console error) proves the real page works, not just this harness.
+      const out = document.getElementById("out");
+      const results = [];
+      const record = (name, ok, detail = "") => {
+        results.push({ name, ok });
+        const line = document.createElement("div");
+        line.className = ok ? "pass" : "fail";
+        line.textContent = `${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`;
+        out.append(line);
+        if (ok) console.log(`SMOKE PASS: ${name} ${detail}`);
+        else console.error(`SMOKE FAIL: ${name} — ${detail}`);
+      };
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      /* 1 · report store: seeding and list data ------------------------- */
+      try {
+        const store = await import("/js/store.js?v=20261020d");
+        store.seedDemoReports(store.DEMO_REPORTS);
+        const reports = store.readReports();
+        record("store: demo reports present", reports.length >= 1, `${reports.length} reports`);
+        record(
+          "store: reports carry map coordinates",
+          reports.some((r) => Number.isFinite(Number(r.latitude)) && Number.isFinite(Number(r.longitude))),
+        );
+      } catch (err) {
+        record("store: module loads", false, err.message);
+      }
+
+      /* 2 · address lookup provider decision ---------------------------- */
+      try {
+        const maps = await import("/js/maps.js?v=20261020d");
+        const ok = await maps.addressLookupAvailable();
+        record("address lookup provider decided", ok === true || ok === false, `google geocode available: ${ok}`);
+        record("auth-failure hook exported", typeof maps.onMapsRejected === "function");
+      } catch (err) {
+        record("maps module loads", false, err.message);
+      }
+
+      /* 3 · Nominatim geocode (address typed → coordinates) ------------- */
+      try {
+        const { nominatimGeocode } = await import("/js/osm-map.js?v=20261020d");
+        const place = await nominatimGeocode("MG Road, Bengaluru");
+        const nearBengaluru =
+          Number(place.latitude) > 12.8 && Number(place.latitude) < 13.2 &&
+          Number(place.longitude) > 77.4 && Number(place.longitude) < 77.8;
+        record("nominatim: address resolves to coordinates", nearBengaluru, `${place.latitude}, ${place.longitude}`);
+      } catch (err) {
+        record("nominatim: address resolves to coordinates", false, err.message);
+      }
+
+      /* 4 · Nominatim autocomplete dropdown (typing → suggestion) ------- */
+      try {
+        const { attachNominatimAutocomplete } = await import("/js/osm-map.js?v=20261020d");
+        const input = document.getElementById("acInput");
+        const host = document.getElementById("acHost");
+        let chosen = null;
+        attachNominatimAutocomplete(input, (match) => { chosen = match; });
+        input.value = "Jayanagar, Bengaluru";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        let suggestion = null;
+        for (let i = 0; i < 20 && !suggestion; i += 1) {
+          await wait(300);
+          suggestion = host.querySelector(".autocomplete-list:not([hidden]) .autocomplete-item");
+        }
+        record("autocomplete: suggestion appears while typing", Boolean(suggestion));
+        if (suggestion) {
+          suggestion.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          await wait(150);
+          record(
+            "autocomplete: choosing a suggestion sets coordinates",
+            Number.isFinite(Number(chosen?.latitude)),
+            chosen ? `${chosen.latitude}, ${chosen.longitude}` : "no match callback",
+          );
+        } else {
+          record("autocomplete: choosing a suggestion sets coordinates", false, "no suggestion to choose");
+        }
+      } catch (err) {
+        record("autocomplete module runs", false, err.message);
+      }
+
+      /* 5 · OpenStreetMap fallback renders tiles + markers -------------- */
+      try {
+        const { createOsmIssueMap } = await import("/js/osm-map.js?v=20261020d");
+        const reports = (await import("/js/store.js?v=20261020d")).readReports();
+        const api = await createOsmIssueMap(document.getElementById("mapbox"), {
+          center: { lat: 12.9716, lng: 77.5946 },
+          zoom: 12,
+          popupHtml: (r) => `<strong>${r.title}</strong>`,
+        });
+        api.setMarkers(reports);
+        await wait(2500);
+        const box = document.getElementById("mapbox");
+        const tiles = [...box.querySelectorAll("img")].filter((img) => img.complete && img.naturalWidth > 0);
+        const pins = box.querySelectorAll(".leaflet-interactive").length;
+        // Leaflet puts its class on the container element itself, so look
+        // there first and at descendants second.
+        const isOsm = (el) => Boolean(el) && (el.classList.contains("leaflet-container") || Boolean(el.querySelector(".leaflet-container")));
+        record("fallback map: container initialised", isOsm(box));
+        record("fallback map: map tiles loaded", tiles.length > 0, `${tiles.length} tiles`);
+        record("fallback map: report pins placed", pins > 0, `${pins} pins`);
+        api.destroy();
+      } catch (err) {
+        record("fallback map: initialises", false, err.message);
+      }
+
+      /* 6 · the real map page, in an iframe ----------------------------- */
+      try {
+        const frame = document.createElement("iframe");
+        frame.src = "/map.html";
+        document.getElementById("frameHost").append(frame);
+        await new Promise((resolve) => { frame.onload = resolve; setTimeout(resolve, 8000); });
+
+        let state = null;
+        for (let i = 0; i < 30; i += 1) {
+          await wait(500);
+          const doc = frame.contentDocument;
+          if (!doc?.getElementById) continue;
+          const canvas = doc.getElementById("mapCanvas");
+          const list = doc.getElementById("mapList");
+          const rows = list?.querySelectorAll(".map-issue-row").length || 0;
+          const hasGoogle = Boolean(canvas?.querySelector(".gm-style"));
+          const hasOsm = Boolean(canvas && (canvas.classList.contains("leaflet-container") || Boolean(canvas.querySelector(".leaflet-container"))));
+          const googleError = /can't load Google Maps/i.test(canvas?.textContent || "");
+          const loadedTiles = [...(canvas?.querySelectorAll("img") || [])]
+            .filter((img) => img.complete && img.naturalWidth > 0).length;
+          const pins = (canvas?.querySelectorAll(".leaflet-interactive") || []).length;
+          state = { hasGoogle, hasOsm, googleError, rows, loadedTiles, pins, count: doc.getElementById("mapCount")?.textContent };
+          if (rows > 0 && (hasGoogle || hasOsm)) break;
+        }
+        record("map.html: map initialised (Google or OpenStreetMap)", Boolean(state && (state.hasGoogle || state.hasOsm)));
+        record("map.html: no 'This page can't load Google Maps correctly' box", Boolean(state && !state.googleError));
+        record("map.html: Current reports list is populated", Boolean(state && state.rows > 0), `${state?.rows} rows`);
+        // Google can draw its roadmap on a canvas (vector map) instead of
+        // <img> tiles, so "map content visible" counts either source.
+        record(
+          "map.html: map content is rendering",
+          Boolean(state && (state.loadedTiles > 0 || (state.hasGoogle && !state.googleError))),
+          `${state?.loadedTiles} tiles, google=${state?.hasGoogle}`,
+        );
+        record(
+          "map.html: pins placed for reports",
+          Boolean(state && (state.pins > 0 || !state.hasOsm)),
+          `${state?.pins} pins`,
+        );
+      } catch (err) {
+        record("map.html: loads in an iframe", false, err.message);
+      }
+
+      const failed = results.filter((r) => !r.ok).length;
+      const summary = `smoke: ${results.length - failed}/${results.length} checks passed`;
+      document.title = failed ? `FAIL — ${summary}` : `PASS — ${summary}`;
+      if (failed) console.error(summary);
+      else console.log(summary);
+    </script>
+  </body>
+</html>

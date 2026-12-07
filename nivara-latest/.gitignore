@@ -1,0 +1,9 @@
+.DS_Store
+.idea/
+.vscode/
+*.log
+node_modules/
+
+# Local secrets — the Google Maps browser key lives in js/config.local.js
+js/config.local.js
+.vercel
