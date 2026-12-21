@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Drive mode · Live pothole detection | NIVARA</title>
+    <meta name="description" content="Detect potholes live while driving, grade them small, moderate or big, and log the amount charged to the government for each one." />
+    <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+
+    <link rel="stylesheet" href="css/style.css?v=20261020e" />
+    <link rel="stylesheet" href="css/animations.css?v=20261020e" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261020e" />
+    <link rel="stylesheet" href="css/pages.css?v=20261020e" />
+    <link rel="stylesheet" href="css/drive.css?v=20261221a" />
+  </head>
+  <body data-page="drive">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+    <div data-site-nav></div>
+
+    <main id="main" class="page-main">
+      <div class="wrap">
+        <header class="page-head">
+          <div>
+            <p class="kicker">Citizen portal · Drive mode</p>
+            <h1>Live pothole detection</h1>
+            <p>Start a drive and NIVARA watches the road for you. Every pothole is graded <b>small</b>, <b>moderate</b> or <b>big</b>, pinned to your GPS location, reported to Roads &amp; Civil Works, and the matching amount is charged to the government.</p>
+          </div>
+          <a class="btn btn-ghost" href="my-reports.html">My reports</a>
+        </header>
+
+        <p class="drive-safety glass" role="note">
+          <span aria-hidden="true">⚠</span>
+          <span><b>Drive safely.</b> Mount the phone and let automatic detection work, or let a passenger tap the buttons. Never handle the phone while you are driving.</span>
+        </p>
+
+        <section class="drive-grid">
+          <!-- Live panel -->
+          <div class="glass drive-panel">
+            <div class="drive-panel__head">
+              <div>
+                <p class="kicker">Live sensor</p>
+                <h2 id="driveState">Ready to start</h2>
+              </div>
+              <span class="badge badge-muted" id="driveBadge"><i class="badge-dot"></i> Idle</span>
+            </div>
+
+            <div class="drive-readouts">
+              <div><small>Speed</small><b id="driveSpeed">—</b></div>
+              <div><small>GPS</small><b id="driveGps">—</b></div>
+              <div><small>Road jolt</small><b id="driveJolt">—</b></div>
+            </div>
+
+            <div class="drive-meter" aria-hidden="true">
+              <div class="drive-meter__fill" id="driveMeter"></div>
+              <span class="drive-meter__mark" data-level="small"></span>
+              <span class="drive-meter__mark" data-level="moderate"></span>
+              <span class="drive-meter__mark" data-level="big"></span>
+            </div>
+
+            <label class="drive-toggle">
+              <input type="checkbox" id="autoDetect" checked />
+              <span>Automatic detection (motion sensor)</span>
+            </label>
+
+            <div class="drive-actions">
+              <button class="btn btn-primary drive-start" id="driveStart" type="button">▶ Start drive</button>
+              <button class="btn btn-ghost" id="driveStop" type="button" hidden>■ End drive</button>
+            </div>
+            <p class="drive-hint" id="driveHint">Allow location and motion access when your browser asks.</p>
+          </div>
+
+          <!-- Manual pothole buttons -->
+          <div class="glass drive-panel">
+            <div class="drive-panel__head">
+              <div>
+                <p class="kicker">Noticed a pothole?</p>
+                <h2>Tap its size</h2>
+              </div>
+            </div>
+            <div class="sev-buttons" id="sevButtons"></div>
+            <p class="drive-hint">Keyboard: press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd>.</p>
+          </div>
+        </section>
+
+        <!-- Trip summary -->
+        <section class="glass drive-trip">
+          <div class="drive-panel__head">
+            <div>
+              <p class="kicker">This drive</p>
+              <h2>Potholes logged</h2>
+            </div>
+            <div class="drive-total">
+              <small>Charged to government</small>
+              <b id="tripTotal">₹0</b>
+            </div>
+          </div>
+          <div class="drive-counts" id="tripCounts"></div>
+          <ol class="drive-log" id="tripLog"></ol>
+        </section>
+
+        <section class="glass drive-rates">
+          <p class="kicker">Charge per pothole</p>
+          <div class="drive-rates__grid" id="rateCard"></div>
+          <p class="drive-hint">Charges are recorded on each report for the government (Roads &amp; Civil Works). NIVARA is an academic demonstration: no real payment is made.</p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-bottom">
+        <span>© <span id="year"></span> NIVARA · Academic demonstration</span>
+        <span><a href="map.html">Live map</a> · <a href="my-reports.html">My reports</a></span>
+      </div>
+    </footer>
+    <button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+    <div class="toast-stack" data-toast-stack aria-live="polite"></div>
+
+    <script src="js/config.js?v=20261020e"></script>
+    <script src="js/config.local.js?v=20261020e"></script>
+    <script type="module" src="js/drive.js?v=20261221a"></script>
+  </body>
+</html>
