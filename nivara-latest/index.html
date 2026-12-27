@@ -12,10 +12,27 @@
 
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
-    <link rel="stylesheet" href="css/responsive.css?v=20261020e" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261228d" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
     <link rel="stylesheet" href="css/chatbot.css?v=20261020g" />
-  </head>
+    <link rel="stylesheet" href="css/news.css?v=20261227n" />
+    <script>
+    // Opening or refreshing the site always starts at the top of the home page,
+    // even if the browser remembers an old address such as index.html#news. Links
+    // to a section from the site's own pages, or from other sites, still work.
+    (() => {
+      const type = performance.getEntriesByType("navigation")[0]?.type;
+      if (type === "back_forward" || (type !== "reload" && document.referrer)) return;
+      const top = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      try {
+        history.scrollRestoration = "manual";
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+      } catch { /* the page still opens */ }
+      document.addEventListener("DOMContentLoaded", top);
+      window.addEventListener("load", () => { top(); setTimeout(() => { history.scrollRestoration = "auto"; }, 500); });
+    })();
+  </script>
+</head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="loader" id="loader" role="status" aria-live="polite">
@@ -39,9 +56,10 @@
           <li><a href="#explore">SDG 11</a></li>
           <li><a href="#challenges">Challenges</a></li>
           <li><a href="#live-city">Live City</a></li>
+          <li><a href="#news">City news</a></li>
           <li><a href="map.html">Map</a></li>
           <li><a href="my-reports.html">My reports</a></li>
-          <li><a href="drive.html">Drive mode</a></li>
+          <li data-signed-in hidden><a href="drive.html">Drive mode</a></li>
           <li><a href="#about">About</a></li>
           <li class="nav-mobile-auth" data-mobile-auth></li>
           <li class="nav-mobile-cta"><a class="btn btn-primary" href="login.html?next=report.html&amp;msg=report">＋ Report an issue</a></li>
@@ -191,6 +209,17 @@
               <svg class="city-map" id="cityMap" viewBox="0 0 400 280" role="img" aria-label="Stylized district map"></svg>
               <p class="demo-note">Nodes glow with the selected district profile. Values refresh when filters change.</p>
             </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- CITY NEWS: headlines and weather are filled in by js/news.js -->
+      <section class="section" id="news">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="kicker">City news</p>
+            <h2>What's happening in Bengaluru.</h2>
+            <p class="lede">The latest on civic issues, road works and weather, with environment stories from across India. Each headline opens the full story on the newspaper's own site.</p>
           </div>
         </div>
       </section>
@@ -407,8 +436,12 @@
     </div>
 
     <script type="module" src="js/main.js?v=20261020e"></script>
+    <script type="module" src="js/news.js?v=20261227p"></script>
+    <script type="module" src="js/sync.js?v=20261226y"></script>
     <script src="js/logo-replay.js?v=20261207b" defer></script>
-    <script src="js/chatbot.js?v=20261020g" defer></script>
-    <script src="js/chatbot-voice.js?v=20261206g" defer></script>
+    <script src="js/page-loader.js?v=20261227a" defer></script>
+    <script src="js/chatbot.js?v=20261227z" defer></script>
+    <script src="js/voice-player.js?v=20261228b" defer></script>
+    <script src="js/chatbot-voice.js?v=20261228a" defer></script>
   </body>
 </html>

@@ -182,5 +182,6 @@ export const STATUS_COLORS = {
   Reported: "#ffb020",
   Acknowledged: "#00e5ff",
   "In Progress": "#7a5cff",
+  Verifying: "#ffd23f",
   Resolved: "#00ffc6",
 };

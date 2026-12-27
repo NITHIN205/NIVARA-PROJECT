@@ -256,6 +256,11 @@ textarea.form-control { min-height: 120px; resize: vertical; }
 
 .compose-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .compose-head h2 { font-size: 1.5rem; font-weight: 800; }
+/* Breathing room around the "Describe the issue" header and its back button. */
+#composePanel .compose-head { align-items: center; margin: 8px 0 22px; padding: 0 12px; row-gap: 14px; } /* slight inset from the form card's edge */
+#composePanel .compose-head .kicker { margin-bottom: 8px; }
+#composePanel .compose-head h2 { line-height: 1.2; }
+#composePanel .compose-head .btn { flex: none; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1024px) {

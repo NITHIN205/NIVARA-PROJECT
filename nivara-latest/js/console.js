@@ -7,15 +7,23 @@ import { mountNav, initPageChrome, showToast, escapeHtml, formatDate } from "./u
 import { getSession, seedOfficers, listOfficers } from "./auth.js?v=20261020d";
 import {
   readReports, seedDemoReports, DEMO_REPORTS, applyReports, deleteReport,
-  assignOfficer, startRepair, resolveReport, setReportStatus, addWorkNote, reopenReport,
+  assignOfficer, startRepair, setReportStatus, addWorkNote, reopenReport,
   slaState, CATEGORY_COLORS, STATUSES,
-} from "./store.js?v=20261020d";
+  submitFixProof, officerTrust, drawAuditSample, recordAudit, communityOpen,
+  COMMUNITY_CONFIRMS_NEEDED, DRIVE_REOPEN_RIDES,
+} from "./store.js?v=20261224v";
+import { captureFixProof } from "./proof-camera.js?v=20261224ai";
+import { renderCityOfficer } from "./city-officer.js?v=20261227r";
+import { predictHotspots } from "./hotspots.js?v=20261224hm";
+import { createHotspotMap, updateHotspotMap, focusHotspot } from "./hotspot-map.js?v=20261224hm";
+import { googleMapsRejected, onMapsRejected } from "./maps.js?v=20261020d";
+import { nominatimReverse } from "./osm-map.js?v=20261224g3";
 import {
   computeMetrics, throughput, statusDistribution, departmentBreakdown,
   categoryBreakdown, wardBreakdown, officerWorkload, recentActivity,
   slaLabel, formatHours,
-} from "./analytics.js?v=20261020d";
-import { drawAreaLine, drawDonut, drawHBars, STATUS_COLORS } from "./charts.js?v=20261020d";
+} from "./analytics.js?v=20261224v";
+import { drawAreaLine, drawDonut, drawHBars, STATUS_COLORS } from "./charts.js?v=20261224v";
 
 initBackground();
 mountNav("console");
@@ -110,7 +118,7 @@ function slaChip(report) {
 }
 
 function statusBadge(status) {
-  const cls = { Reported: "badge-warning", Acknowledged: "badge", "In Progress": "badge", Resolved: "badge-success" }[status] || "badge-muted";
+  const cls = { Reported: "badge-warning", Acknowledged: "badge", "In Progress": "badge", Verifying: "badge-warning", Resolved: "badge-success" }[status] || "badge-muted";
   return `<span class="badge ${cls}">${escapeHtml(status)}</span>`;
 }
 
@@ -228,6 +236,7 @@ function renderQueueFilters() {
     ["Reported", "Reported", reports.filter((r) => r.status === "Reported").length],
     ["Acknowledged", "Acknowledged", reports.filter((r) => r.status === "Acknowledged").length],
     ["In Progress", "In progress", reports.filter((r) => r.status === "In Progress").length],
+    ["Verifying", "Verifying", reports.filter((r) => r.status === "Verifying").length],
     ["Resolved", "Resolved", reports.filter((r) => r.status === "Resolved").length],
     ["Unassigned", "Unassigned", reports.filter((r) => !r.officer && r.status !== "Resolved").length],
   ];
@@ -243,7 +252,8 @@ function rowActions(r) {
   let html = btn("review", "Review", true);
   if (r.status === "Reported") html += btn("assign", "Assign officer") + btn("start", "Start work");
   else if (r.status === "Acknowledged") html += btn("start", "Start work") + btn("assign", "Reassign");
-  else if (r.status === "In Progress") html += btn("resolve", "Resolve") + btn("assign", "Reassign");
+  else if (r.status === "In Progress") html += btn("resolve", "Submit fix proof") + btn("assign", "Reassign");
+  else if (r.status === "Verifying") html += "";
   else html += btn("reopen", "Reopen");
   return html;
 }
@@ -265,7 +275,7 @@ function renderQueue() {
           <span class="badge badge-muted prio-chip prio-${escapeHtml(r.priority)}">${escapeHtml(r.priority)}</span>
         </div>
         <div class="q-row__meta">${escapeHtml(r.id)} · ${escapeHtml(r.category)} · ${escapeHtml(r.ward)} · ${escapeHtml(r.location)} · reported ${escapeHtml(timeAgo(r.reportedAt))}</div>
-        <div class="q-row__officer">${officerChip(r.officer)}</div>
+        <div class="q-row__officer">${officerChip(r.officer)}${verifyFlags(r)}</div>
       </div>
       <div class="q-row__side">${slaChip(r)}</div>
       <div class="q-row__actions">${rowActions(r)}</div>
@@ -327,7 +337,8 @@ function renderModal(id) {
     .map((o) => `<option value="${escapeHtml(o.employeeId)}">${escapeHtml(o.name)} · ${escapeHtml(o.employeeId)} · ${escapeHtml(o.department)}${o.department === r.department ? " ★" : ""}</option>`)
     .join("");
   const from = STATUSES.indexOf(r.status);
-  const statusOptions = (r.status === "Resolved" ? ["In Progress"] : STATUSES.slice(from + 1))
+  const statusOptions = (r.status === "Verifying" ? [] : r.status === "Resolved" ? ["In Progress"] : STATUSES.slice(from + 1))
+    .filter((s) => s !== "Verifying" && s !== "Resolved")
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
   const state = slaState(r);
 
@@ -383,8 +394,11 @@ function renderModal(id) {
         </div>
         <div class="action-row">
           ${r.status !== "Resolved" && r.status !== "In Progress" ? '<button class="btn btn-sm" type="button" data-act="start">Start repair work</button>' : ""}
-          ${r.status !== "Resolved" ? '<button class="btn btn-sm btn-primary" type="button" data-act="resolve">Mark resolved</button>' : '<button class="btn btn-sm" type="button" data-act="reopen">Reopen report</button>'}
+          ${r.status === "Resolved" ? '<button class="btn btn-sm" type="button" data-act="reopen">Reopen report</button>'
+            : r.status === "Verifying" ? '<span class="action-hint">Waiting for citizen confirmation — the officer cannot close this.</span>'
+            : '<button class="btn btn-sm btn-primary" type="button" data-act="resolve">◉ Submit fix proof (live photo)</button>'}
         </div>
+        ${r.status !== "Resolved" && r.status !== "Verifying" ? '<p class="action-hint">Issues close only after a live on-site photo <b>and</b> a citizen confirmation. Gallery uploads are not accepted.</p>' : ""}
       </div>
     </div>
 
@@ -399,6 +413,8 @@ function renderModal(id) {
         </div>
       </div>
     </div>
+
+    ${verificationSection(r)}
 
     <div class="modal-section">
       <h4>Citizen-visible timeline</h4>
@@ -433,7 +449,7 @@ function renderModal(id) {
         <div class="action-row">
           <button class="btn btn-sm" type="button" data-act="delete" style="border-color:rgba(255,93,115,0.5);color:var(--danger)">Delete report</button>
         </div>
-        <p class="action-hint">Removes this report and its full history from this device.</p>
+        <p class="action-hint">Removes this report and its full history for everyone.</p>
       </div>
     </div>`;
 }
@@ -470,9 +486,21 @@ const ACTIONS = {
   start(id) {
     withReport(id, () => startRepair(id, actor()), `Repair work initiated on ${id}.`);
   },
-  resolve(id) {
-    const note = $("#statusNote")?.value?.trim() || "";
-    withReport(id, () => resolveReport(id, actor(), note), `${id} marked resolved.`);
+  async resolve(id) {
+    const r = reports.find((x) => x.id === id);
+    if (!r || r.status === "Verifying" || r.status === "Resolved") return;
+    const proof = await captureFixProof(r);
+    if (!proof) return;
+    const { note, ...rest } = proof;
+    const extra = [$("#statusNote")?.value?.trim(), note].filter(Boolean).join(" ");
+    withReport(id, () => submitFixProof(id, actor(), rest, extra),
+      `${id}: proof submitted. It closes once the citizen confirms the fix.`);
+  },
+  auditPass(id) {
+    withReport(id, () => recordAudit(id, actor(), true, $("#auditNote")?.value?.trim() || ""), `${id} passed the site audit.`);
+  },
+  auditFail(id) {
+    withReport(id, () => recordAudit(id, actor(), false, $("#auditNote")?.value?.trim() || ""), `${id} failed the audit and was reopened.`);
   },
   reopen(id) {
     withReport(id, () => reopenReport(id, actor(), "Reopened for re-inspection."), `${id} reopened.`);
@@ -493,7 +521,7 @@ const ACTIONS = {
     if (!report) return;
     deleteReport(id);
     closeModal();
-    showToast(`${id} — “${report.title}” was removed from this device.`, "success", "Report deleted");
+    showToast(`${id} — “${report.title}” was removed.`, "success", "Report deleted");
   },
 };
 
@@ -506,12 +534,20 @@ function markUpdated() {
 
 function renderAll() {
   renderKpis();
+  renderCityOfficer({
+    card: $("#cityOfficer"),
+    getReports: () => reports,
+    assign: (id, officer) => assignOfficer(id, officer, actor(), "Suggested by the AI city officer."),
+    review: (id) => openModal(id),
+  });
   renderCharts();
   renderQueueFilters();
   renderQueue();
   renderRoster();
   renderWards();
   renderFeed();
+  renderTrust();
+  renderHotspots();
   if (selectedId) renderModal(selectedId);
   markUpdated();
 }
@@ -523,6 +559,275 @@ function tickSla() {
     const state = slaState(r);
     el.textContent = slaLabel(state);
     el.className = `sla-chip ${{ breached: "is-breached", "at-risk": "is-at-risk", met: "is-met", missed: "is-missed" }[state.kind] || ""}`;
+  });
+}
+
+/* ------------------------------------------------------- fix verification */
+
+const PAYMENT_LABEL = { held: "Payment held until confirmed", released: "Payment released", withheld: "Payment withheld" };
+
+function verifyFlags(r) {
+  const out = [];
+  if (r.status === "Verifying") out.push(`<span class="vflag is-wait">Awaiting citizen confirmation</span>`);
+  if (r.status === "Verifying" && r.verification?.aiFlag) out.push(`<span class="vflag is-bad"><span class="ai-badge">AI</span> doubts this fix</span>`);
+  if (r.escalation && r.status !== "Resolved") out.push(`<span class="vflag is-bad">Escalated · reopened ×${r.reopenCount || 1}</span>`);
+  if (r.audit?.state === "pending") out.push(`<span class="vflag is-audit">Audit due</span>`);
+  const hits = r.verification?.driveHits?.length || 0;
+  if (hits && r.status !== "In Progress") out.push(`<span class="vflag is-bad">Drive mode: ${hits} hit${hits > 1 ? "s" : ""} after fix</span>`);
+  return out.length ? `<span class="vflags">${out.join("")}</span>` : "";
+}
+
+
+function aiLine(p) {
+  const ai = p?.aiCheck;
+  if (!ai || !ai.verdict) return "";
+  if (ai.verdict === "unavailable") return `<div class="ai-verdict is-unavailable"><b><span class="ai-badge">AI</span> Repair check</b><span>Not available for this claim — the citizen verifies.</span></div>`;
+  const label = { fixed: "Repair looks done", not_fixed: "Problem still visible", unclear: "Can't tell from the photos" }[ai.verdict];
+  const pct = ai.confidence != null ? `${Math.round(ai.confidence * 100)}% sure` : "";
+  const place = ai.sameLocation === false ? " · looks like a different place" : ai.sameLocation === true ? " · same spot" : "";
+  return `<div class="ai-verdict is-${escapeHtml(ai.verdict)}">
+      <b><span class="ai-badge">AI</span> Repair check: ${escapeHtml(label)}</b><span>${escapeHtml(pct + place)}</span>
+      ${ai.summary ? `<p>${escapeHtml(ai.summary)}</p>` : ""}
+      ${ai.observations?.length ? `<ul>${ai.observations.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>` : ""}
+    </div>`;
+}
+
+function verificationSection(r) {
+  const v = r.verification;
+  if (!v && !r.audit && !r.proofHistory?.length) return "";
+  const p = v?.proof;
+  const before = (r.images || [])[0];
+  const stateLabel = {
+    pending: communityOpen(r) ? "Open to community check" : `Waiting for the reporter · community check opens ${formatDate(v?.deadline)}`,
+    confirmed: `Confirmed ${formatDate(v?.confirmedAt)}`,
+    reopened: `Reopened ${formatDate(v?.reopenedAt)} — ${v?.reopenReason || ""}`,
+    legacy: "Closed before proof checks existed",
+  }[v?.state] || "";
+  const people = [...(v?.confirmations || []).map((c) => `<li class="is-ok">✓ ${escapeHtml(c.name)} <small>${escapeHtml(c.role)} · ${escapeHtml(formatDate(c.at))}</small></li>`),
+    ...(v?.disputes || []).map((c) => `<li class="is-bad">✗ ${escapeHtml(c.name)} <small>${escapeHtml(c.role)} · ${escapeHtml(formatDate(c.at))}</small>${c.note ? `<p>“${escapeHtml(c.note)}”</p>` : ""}${c.image ? `<img src="${c.image}" alt="Citizen photo" />` : ""}</li>`)].join("");
+  const hits = (v?.driveHits || []).map((h) => `<li class="is-bad">⚠ Drive mode hit · ${escapeHtml(h.severity || "")} · ${h.distanceM} m away <small>${escapeHtml(formatDate(h.at))}</small></li>`).join("");
+  const audit = r.audit ? `
+      <div class="verify-audit is-${escapeHtml(r.audit.state)}">
+        <b>Supervisor audit: ${escapeHtml(r.audit.state)}</b>
+        ${r.audit.state === "pending" ? `
+          <textarea class="form-control" id="auditNote" placeholder="What did you find on site?"></textarea>
+          <div class="action-row">
+            <button class="btn btn-sm btn-primary" type="button" data-act="auditPass">Work verified on site</button>
+            <button class="btn btn-sm" type="button" data-act="auditFail" style="border-color:rgba(255,93,115,.5);color:var(--danger)">Not done — reopen</button>
+          </div>` : r.audit.note ? `<p>${escapeHtml(r.audit.note)}</p>` : ""}
+      </div>` : "";
+  return `
+    <div class="modal-section verify-section">
+      <h4>Fix verification ${v?.round ? `<small>· claim #${v.round}</small>` : ""}</h4>
+      ${v?.state ? `<p class="verify-state is-${escapeHtml(v.state)}">${escapeHtml(stateLabel)}</p>` : ""}
+      ${p ? `<div class="verify-pair">
+          <figure>${before ? `<img src="${before}" alt="Reported problem" />` : `<div class="verify-none">No citizen photo</div>`}<figcaption>Reported</figcaption></figure>
+          <figure><img src="${p.image}" alt="Officer's proof photo" /><figcaption>Proof · live camera</figcaption></figure>
+        </div>
+        <ul class="verify-facts">
+          <li>📍 ${p.distanceM != null ? `${p.distanceM} m from the reported spot` : "location recorded"}${p.accuracy != null ? ` · GPS ±${p.accuracy} m` : ""}</li>
+          <li>🕒 ${escapeHtml(formatDate(p.takenAt))}</li>
+          ${p.checks?.changed?.warn ? `<li class="pay is-held">⚠ Proof looks similar to the reported photo</li>` : ""}
+          <li>👤 ${escapeHtml(v.claimBy?.name || "")} ${v.claimBy?.employeeId ? `· ${escapeHtml(v.claimBy.employeeId)}` : ""}</li>
+          ${r.payment ? `<li class="pay is-${escapeHtml(r.payment)}">₹ ${escapeHtml(PAYMENT_LABEL[r.payment] || r.payment)}</li>` : ""}
+        </ul>
+        ${aiLine(p)}` : ""}
+      ${people || hits ? `<ul class="verify-people">${people}${hits}</ul>` : ""}
+      ${v?.state === "pending" ? `<p class="action-hint">Closes when the reporter confirms, or ${COMMUNITY_CONFIRMS_NEEDED} citizens confirm once the community check opens. One “still not fixed”, or Drive mode hits from ${DRIVE_REOPEN_RIDES} rides, reopens it and escalates.</p>` : ""}
+      ${audit}
+    </div>`;
+}
+
+function renderTrust() {
+  const card = $("#trustCard");
+  if (!card) return;
+  const rows = officerTrust(reports);
+  const escalated = reports.filter((r) => r.escalation && r.status !== "Resolved");
+  const waiting = reports.filter((r) => r.status === "Verifying");
+  const audits = reports.filter((r) => r.audit?.state === "pending");
+  const tone = (t) => (t == null ? "" : t >= 85 ? "ok" : t >= 60 ? "warn" : "bad");
+  card.innerHTML = `
+    <h3>Fix verification</h3>
+    <p class="side-card__sub">Trust = share of fix claims citizens confirmed</p>
+    <div class="trust-stats">
+      <div><b>${waiting.length}</b><small>awaiting citizens</small></div>
+      <div class="${escalated.length ? "is-bad" : ""}"><b>${escalated.length}</b><small>escalated</small></div>
+      <div><b>${audits.length}</b><small>audits due</small></div>
+    </div>
+    <div class="trust-list">
+      ${rows.map((o) => `
+        <div class="trust-row${o.underReview ? " is-review" : ""}">
+          <div><strong>${escapeHtml(o.name)}</strong><small>${escapeHtml(o.employeeId)} · ${o.confirmed} confirmed · ${o.reopened} reopened${o.pending ? ` · ${o.pending} pending` : ""}</small>
+            ${o.underReview ? `<em>Under review — ${o.reopened} false claims</em>` : ""}</div>
+          <b class="${tone(o.trust)}">${o.trust == null ? "—" : o.trust + "%"}</b>
+        </div>`).join("") || `<p class="side-card__sub">No fix claims yet. Trust scores appear after officers submit proof.</p>`}
+    </div>
+    ${escalated.length ? `<h4 class="trust-h">Escalations</h4><div class="trust-esc">${escalated.slice(0, 5).map((r) => `
+      <button type="button" data-open="${escapeHtml(r.id)}"><b>${escapeHtml(r.id)}</b> ${escapeHtml(r.officer?.name || "")}<small>${escapeHtml(r.escalation.reason)}</small></button>`).join("")}</div>` : ""}
+    ${audits.length ? `<h4 class="trust-h">Audits due</h4><div class="trust-esc">${audits.map((r) => `
+      <button type="button" data-open="${escapeHtml(r.id)}"><b>${escapeHtml(r.id)}</b> ${escapeHtml(r.title)}<small>Visit the site and record the result</small></button>`).join("")}</div>` : ""}
+    <button class="btn btn-sm" type="button" data-draw-audit style="margin-top:12px;width:100%">🎲 Draw random audit sample</button>`;
+}
+
+/* ------------------------------------------------------- hotspot forecast */
+
+// The card is built once (so the Google map survives live re-renders); after
+// that only the subtitle, the list and the map overlays are refreshed.
+let hsBuilt = false;
+let hsMode = "plot"; // "plot" (built-in chart) until the Google map is ready
+let hsLast = null;
+const PLACE_CACHE_KEY = "nivara.placeNames";
+
+function placeCache() {
+  try { return JSON.parse(localStorage.getItem(PLACE_CACHE_KEY) || "{}"); } catch { return {}; }
+}
+const placeKey = (h) => `${h.lat.toFixed(3)},${h.lng.toFixed(3)}`;
+let placeQueue = Promise.resolve();
+const placePending = new Set();
+
+// Areas whose reports only have GPS numbers get a street name from
+// OpenStreetMap (free; one lookup a second, cached on this device).
+function nameFor(h) {
+  if (h.name) return h.name;
+  const k = placeKey(h);
+  const cached = placeCache()[k];
+  if (cached) return cached;
+  if (!placePending.has(k)) {
+    placePending.add(k);
+    placeQueue = placeQueue.then(async () => {
+      try {
+        const full = await nominatimReverse(h.lat, h.lng);
+        const short = String(full || "").split(",").map((x) => x.trim()).filter((x) => x && !/^\d+$/.test(x)).slice(0, 2).join(", ");
+        if (short && !/^-?\d+\.\d+/.test(short)) {
+          const c = placeCache(); c[k] = short.slice(0, 48);
+          try { localStorage.setItem(PLACE_CACHE_KEY, JSON.stringify(c)); } catch { /* full */ }
+          renderHotspots();
+        }
+      } catch { /* keep the coordinates */ }
+      await new Promise((r) => setTimeout(r, 1100));
+    });
+  }
+  return `Near ${h.lat.toFixed(4)}, ${h.lng.toFixed(4)}`;
+}
+
+async function startHotspotMap() {
+  const el = $("#hotspotMap");
+  if (!el || googleMapsRejected()) return;
+  try {
+    await createHotspotMap(el, { onSelect: (h) => filterQueueTo(nameFor(h)) });
+    if (googleMapsRejected()) return;
+    hsMode = "google";
+    $("#hotspotPlot").hidden = true;
+    el.hidden = false;
+    $("#hsMapTag").textContent = "Google Maps";
+    if (hsLast) updateHotspotMap(hsLast.all, hsLast.hotspots);
+  } catch { /* keep the chart */ }
+}
+
+function filterQueueTo(name) {
+  query = String(name || "").split(",")[0];
+  $("#queueSearch").value = query;
+  activeStatus = "All";
+  renderQueueFilters();
+  renderQueue();
+  $("#queueSearch").scrollIntoView({ behavior: "smooth", block: "center" });
+  showToast(`Queue filtered to ${query}.`, "info");
+}
+
+function renderHotspots() {
+  const card = $("#hotspotCard");
+  if (!card) return;
+  const data = predictHotspots(reports);
+  const { hotspots, all, reportsUsed, withoutGps } = data;
+  hsLast = data;
+  const tone = (r) => (r >= 70 ? "high" : r >= 40 ? "mid" : "low");
+  const trendIcon = { rising: "▲ rising", falling: "▼ falling", steady: "■ steady", new: "● new" };
+
+  if (!hsBuilt) {
+    hsBuilt = true;
+    card.innerHTML = `
+      <div class="hs-head">
+        <div>
+          <p class="kicker">AI forecast · next 30 days</p>
+          <h3>Pothole hotspot prediction</h3>
+          <p class="side-card__sub" id="hsSub"></p>
+        </div>
+        <div class="hs-legend"><span class="high">High</span><span class="mid">Medium</span><span class="low">Low</span></div>
+      </div>
+      <div class="hs-body" id="hsBody">
+        <div class="hs-mapwrap">
+          <div id="hotspotMap" class="hs-map" hidden></div>
+          <canvas id="hotspotPlot" aria-label="Predicted pothole risk by area"></canvas>
+          <span class="hs-maptag" id="hsMapTag">Risk chart</span>
+        </div>
+        <ol class="hs-list" id="hsList"></ol>
+      </div>
+      <p class="side-card__sub hs-empty" id="hsEmpty" hidden>Not enough road reports with GPS yet. The forecast appears as soon as potholes are reported with a location.</p>`;
+    startHotspotMap();
+    onMapsRejected(() => {
+      hsMode = "plot";
+      const m = $("#hotspotMap"); if (m) m.hidden = true;
+      const c = $("#hotspotPlot"); if (c) c.hidden = false;
+      const t = $("#hsMapTag"); if (t) t.textContent = "Risk chart";
+      if (hsLast) drawHotspotPlot($("#hotspotPlot"), hsLast.all, hsLast.hotspots);
+    });
+  }
+
+  $("#hsSub").textContent = `Risk model over ${reportsUsed} road reports — severity, recency, failed repairs, Drive mode sensor hits and nearby damage${withoutGps ? ` · ${withoutGps} without GPS not mapped` : ""}`;
+  $("#hsBody").hidden = !hotspots.length;
+  $("#hsEmpty").hidden = Boolean(hotspots.length);
+  $("#hsList").innerHTML = hotspots.map((h, i) => `
+    <li class="hs-row is-${tone(h.risk)}">
+      <button type="button" data-hotspot-index="${i}" title="Show on the map and filter the queue">
+        <span class="hs-rank">${i + 1}</span>
+        <span class="hs-main">
+          <strong>${escapeHtml(nameFor(h))}</strong>
+          <small>${escapeHtml(h.reasons.join(" · ") || "Recent road reports")}</small>
+          <em>${escapeHtml(h.action)}${h.expected ? ` · ~${h.expected} new pothole${h.expected > 1 ? "s" : ""} expected` : ""}</em>
+        </span>
+        <span class="hs-risk"><b>${h.risk}%</b><small class="trend-${h.trend}">${trendIcon[h.trend]}</small></span>
+        <span class="hs-bar"><i style="width:${h.risk}%"></i></span>
+      </button>
+    </li>`).join("");
+
+  if (hsMode === "google") updateHotspotMap(all, hotspots);
+  else drawHotspotPlot($("#hotspotPlot"), all, hotspots);
+}
+
+function drawHotspotPlot(canvas, cells, top) {
+  if (!canvas || !cells.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 360, h = canvas.clientHeight || 260;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d");
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  // faint grid
+  g.strokeStyle = "rgba(0,229,255,0.07)"; g.lineWidth = 1;
+  for (let x = 0; x <= w; x += 28) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
+  for (let y = 0; y <= h; y += 28) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+  const lats = cells.map((c) => c.lat), lngs = cells.map((c) => c.lng);
+  let [minLat, maxLat, minLng, maxLng] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
+  const padLat = Math.max(0.01, (maxLat - minLat) * 0.15), padLng = Math.max(0.01, (maxLng - minLng) * 0.15);
+  minLat -= padLat; maxLat += padLat; minLng -= padLng; maxLng += padLng;
+  const px = (c) => [((c.lng - minLng) / (maxLng - minLng)) * w, h - ((c.lat - minLat) / (maxLat - minLat)) * h];
+  const color = (r) => (r >= 70 ? "255,93,115" : r >= 40 ? "255,176,32" : "0,255,198");
+  [...cells].sort((a, b) => a.risk - b.risk).forEach((c) => {
+    const [x, y] = px(c);
+    const rad = 8 + (c.risk / 100) * 26;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, `rgba(${color(c.risk)},0.85)`);
+    grad.addColorStop(1, `rgba(${color(c.risk)},0)`);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+  });
+  g.font = "600 11px Manrope, sans-serif";
+  g.textAlign = "center";
+  top.forEach((c, i) => {
+    const [x, y] = px(c);
+    g.fillStyle = "#02060a"; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = `rgb(${color(c.risk)})`; g.lineWidth = 2; g.stroke();
+    g.fillStyle = "#eaf6ff"; g.fillText(String(i + 1), x, y + 4);
   });
 }
 
@@ -571,6 +876,24 @@ function bootConsole() {
     showToast(`Queue filtered to ${btn.dataset.officer}.`, "info");
   });
 
+  $("#hotspotCard").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-hotspot-index]");
+    if (!btn || !hsLast) return;
+    const h = hsLast.hotspots[Number(btn.dataset.hotspotIndex)];
+    if (!h) return;
+    if (hsMode === "google") focusHotspot(h);
+    filterQueueTo(nameFor(h));
+  });
+
+  $("#trustCard").addEventListener("click", (e) => {
+    const open = e.target.closest("[data-open]");
+    if (open) return openModal(open.dataset.open);
+    if (e.target.closest("[data-draw-audit]")) {
+      const ids = drawAuditSample(actor(), 2);
+      showToast(ids.length ? `Audit sample: ${ids.join(", ")}. Visit the sites and record the result.` : "No closed issues left to audit.", ids.length ? "info" : "warning", "Random audit");
+    }
+  });
+
   $("#activityFeed").addEventListener("click", (e) => {
     const item = e.target.closest(".feed-item");
     if (!item) return;
@@ -589,7 +912,7 @@ function bootConsole() {
 
   window.addEventListener("nivara:reports-changed", () => { reports = readReports(); renderAll(); });
   window.addEventListener("storage", (e) => { if (e.key === "nivara.reports") { reports = readReports(); renderAll(); } });
-  window.addEventListener("resize", () => { clearTimeout(window.__consoleT); window.__consoleT = setTimeout(renderCharts, 160); });
+  window.addEventListener("resize", () => { clearTimeout(window.__consoleT); window.__consoleT = setTimeout(() => { renderCharts(); if (hsMode === "plot") renderHotspots(); }, 160); });
   setInterval(tickSla, 1000);
 
   renderAll();

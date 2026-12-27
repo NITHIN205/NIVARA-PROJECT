@@ -7,3 +7,9 @@ node_modules/
 # Local secrets — the Google Maps browser key lives in js/config.local.js
 js/config.local.js
 .vercel
+
+# Demo that runs only on this computer: not published, not pushed
+ai-road-scan-demo/
+ai-road-scan-localhost.command
+localhost-only/
+nivara-localhost.command

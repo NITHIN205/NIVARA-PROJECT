@@ -1,5 +1,5 @@
-// Shared report store — localStorage-backed with optional demo seeding.
-// Reports are stored in the browser only; nothing is sent to a server.
+// Report store — this browser's working copy, with optional demo seeding.
+// js/sync.js keeps it the same as the shared database (/api/reports).
 
 const KEY = "nivara.reports";
 const SEED_FLAG = "nivara.seeded";
@@ -100,6 +100,7 @@ export function createReport(input) {
     images: Array.isArray(input.images) ? input.images.slice(0, 4) : [],
     isPublic: input.isPublic !== false,
     reporter: input.reporter || "Anonymous",
+    reporterEmail: input.reporterEmail || "",
     status: "Reported",
     department: DEPARTMENT[input.category] || "General Services",
     slaHours: SLA[input.priority] || 24,
@@ -131,10 +132,15 @@ export function applyReports(list) {
 export function deleteReport(id) {
   const list = readReports().filter((r) => r.id !== id);
   writeReports(list);
+  window.dispatchEvent(new CustomEvent("nivara:report-deleted", { detail: { id } }));
   return list;
 }
 
-export const STATUSES = ["Reported", "Acknowledged", "In Progress", "Resolved"];
+// "Verifying": the officer has claimed the fix with a live on-site photo, and
+// the issue only becomes Resolved once a citizen (or the community) confirms it.
+export const STATUSES = ["Reported", "Acknowledged", "In Progress", "Verifying", "Resolved"];
+
+const ALLOW_DIRECT_RESOLVE = false;
 
 const STATUS_TIME_FIELD = { Acknowledged: "acknowledgedAt", "In Progress": "startedAt", Resolved: "resolvedAt" };
 
@@ -173,6 +179,7 @@ export function advanceReport(id, by) {
   const order = STATUSES;
   const next = order[Math.min(order.indexOf(report.status) + 1, order.length - 1)];
   if (next === report.status) return report;
+  if (next === "Verifying" || next === "Resolved") return null; // needs live proof + citizen confirmation
   return mutate(id, (r) => {
     const patch = { status: next };
     const field = STATUS_TIME_FIELD[next];
@@ -218,6 +225,9 @@ export function startRepair(id, by, note) {
 }
 
 export function resolveReport(id, by, note) {
+  // Kept for older callers, but an issue can no longer be closed without a
+  // live proof photo and a citizen confirmation — see submitFixProof().
+  if (!ALLOW_DIRECT_RESOLVE) return null;
   return mutate(id, (r) => {
     if (r.status === "Resolved") return null;
     let next = {
@@ -241,6 +251,9 @@ export function setReportStatus(id, status, by, note) {
     const to = STATUSES.indexOf(status);
     const reopening = r.status === "Resolved" && status === "In Progress";
     if (to <= from && !reopening) return null;
+    // Verifying and Resolved can only be reached through proof + confirmation.
+    if (status === "Verifying" || status === "Resolved") return null;
+    if (r.status === "Verifying") return null;
     let next = { ...r, status };
     const field = STATUS_TIME_FIELD[status];
     if (field && !next[field]) next[field] = nowIso();
@@ -365,3 +378,300 @@ export const DEMO_REPORTS = [
   { title: "Broken footpath tiles", category: "Accessibility", description: "Loose tiles and a missing kerb cut make the route impassable for wheelchairs.", location: "Harbour Belt promenade", ward: "Ward 21", priority: "Medium", latitude: 12.9441, longitude: 77.6108, status: "Resolved", reporter: "R. Das" },
   { title: "Traffic signal stuck on red", category: "Traffic signal", description: "Signal at the junction stays red, long queues build each morning.", location: "Ridge–Meadow junction", ward: "Ward 12", priority: "High", latitude: 12.9667, longitude: 77.6110, status: "In Progress", reporter: "N. Gupta" },
 ];
+
+/* ============================================================ fix verification
+   An officer's "it's fixed" is a claim, not a closure:
+   1. Proof must be a live camera photo taken on site (checked in proof-camera.js:
+      GPS distance, time, reused-photo and unchanged-photo checks).
+   2. The issue moves to "Verifying". The citizen who reported it confirms or
+      says it is still not fixed. If they do not answer in 7 days (or the report
+      has no known reporter) any other citizen can verify: 2 confirmations close
+      it, 1 "still not fixed" reopens it.
+   3. Drive mode riders who still hit a pothole at a "fixed" spot count as
+      evidence: hits from 2 separate rides reopen it automatically.
+   4. Every reopen is escalated, counts against the officer's trust score, and
+      holds back the contractor payment. Supervisors can also spot-audit
+      closed issues.                                                       */
+
+export const VERIFY_WINDOW_DAYS = 7;
+export const COMMUNITY_CONFIRMS_NEEDED = 2;
+export const PROOF_MAX_DISTANCE_M = 50;
+export const DRIVE_MATCH_M = 30;
+export const DRIVE_REOPEN_RIDES = 2;
+const ESCALATE_TO = "Ward Executive Engineer";
+const GENERIC_REPORTERS = new Set(["", "anonymous", "community", "nivara user"]);
+
+export function distanceMeters(a, b) {
+  const R = 6371000, toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Does this signed-in citizen own the report? (email first, then name.) */
+export function isReporter(report, who) {
+  if (!report || !who) return false;
+  if (report.reporterEmail && who.email) return report.reporterEmail.toLowerCase() === String(who.email).toLowerCase();
+  if (report.reporterKey) return false; // someone else's, from the shared database
+  const name = String(report.reporter || "").trim().toLowerCase();
+  return !GENERIC_REPORTERS.has(name) && name === String(who.name || "").trim().toLowerCase();
+}
+
+/** Community check opens when the reporter is unknown or has not answered in time. */
+export function communityOpen(report, now = Date.now()) {
+  const v = report?.verification;
+  if (!v || v.state !== "pending") return false;
+  const unknown = GENERIC_REPORTERS.has(String(report.reporter || "").trim().toLowerCase()) && !report.reporterEmail && !report.reporterKey;
+  return unknown || now >= Date.parse(v.deadline);
+}
+
+function finishProofRound(r, outcome) {
+  const history = [...(r.proofHistory || [])];
+  let i = history.length - 1;
+  while (i >= 0 && history[i].outcome !== "pending") i--;
+  // Nothing pending but reopened anyway (failed audit, Drive mode hits after
+  // closing): the last confirmed claim turned out to be false.
+  if (i < 0 && outcome === "reopened") {
+    i = history.length - 1;
+    while (i >= 0 && history[i].outcome !== "confirmed") i--;
+  }
+  if (i >= 0) history[i] = { ...history[i], outcome, settledAt: nowIso() };
+  return history;
+}
+
+/** Officer submits a live, checked proof photo. Status → Verifying. */
+export function submitFixProof(id, by, proof, note) {
+  return mutate(id, (r) => {
+    if (r.status === "Resolved" || r.status === "Verifying") return null;
+    if (!proof || proof.source !== "live-camera" || !proof.image || !proof.hash) return null;
+    if (proof.checks && Object.values(proof.checks).some((c) => c && c.ok === false)) return null;
+    const claimedAt = nowIso();
+    const officer = r.officer || (by ? { name: by.name, employeeId: by.employeeId, designation: by.designation || "" } : null);
+    const claimBy = by || officer;
+    let next = {
+      ...r,
+      status: "Verifying",
+      officer,
+      acknowledgedAt: r.acknowledgedAt || claimedAt,
+      startedAt: r.startedAt || claimedAt,
+      resolvedAt: null,
+      payment: "held",
+      verification: {
+        state: "pending",
+        round: (r.verification?.round || 0) + 1,
+        claimedAt,
+        deadline: new Date(Date.now() + VERIFY_WINDOW_DAYS * 864e5).toISOString(),
+        claimBy,
+        proof,
+        note: note || "",
+        confirmations: [],
+        disputes: [],
+        driveHits: [],
+      },
+      proofHistory: [...(r.proofHistory || []), {
+        at: claimedAt, by: claimBy, hash: proof.hash, distanceM: proof.distanceM ?? null, outcome: "pending",
+      }],
+    };
+    const where = proof.distanceM != null ? ` ${Math.round(proof.distanceM)} m from the reported spot` : "";
+    const ai = proof.aiCheck;
+    const aiLine = ai && ai.verdict && ai.verdict !== "unavailable"
+      ? ` AI repair check: ${{ fixed: "repair looks done", not_fixed: "problem still visible", unclear: "could not tell" }[ai.verdict]}${ai.confidence != null ? ` (${Math.round(ai.confidence * 100)}% sure)` : ""}.`
+      : "";
+    if (ai && ai.verdict === "not_fixed") next.verification.aiFlag = true;
+    const detail = `Fix claimed by ${actorLabel(claimBy)} with a live on-site photo${where}.${aiLine} Waiting for the citizen to confirm the work.${note ? " " + note : ""}`;
+    next = logAction(next, claimBy, "claim", detail);
+    return logUpdate(next, "Verifying", detail);
+  });
+}
+
+/** Reopen after evidence that the work is not done. Escalates and withholds payment. */
+function reopenWithEvidence(r, reason, by, action) {
+  let next = {
+    ...r,
+    status: "In Progress",
+    resolvedAt: null,
+    payment: "withheld",
+    reopenCount: (r.reopenCount || 0) + 1,
+    escalation: { at: nowIso(), to: ESCALATE_TO, reason, officer: r.officer || null },
+    verification: r.verification ? { ...r.verification, state: "reopened", reopenedAt: nowIso(), reopenReason: reason } : r.verification,
+    proofHistory: finishProofRound(r, "reopened"),
+  };
+  const detail = `Reopened: ${reason} Escalated to the ${ESCALATE_TO}; contractor payment withheld.`;
+  next = logAction(next, by, action, detail);
+  return logUpdate(next, "In Progress", detail);
+}
+
+/**
+ * A citizen's verdict on a claimed fix.
+ * verdict: "fixed" | "not-fixed". Returns { report, outcome } or null.
+ * outcome: "confirmed" | "reopened" | "counted" (community vote recorded).
+ */
+export function citizenVerify(id, who, verdict, { note = "", image = null } = {}) {
+  if (!who || !who.name) return null;
+  let outcome = null;
+  const report = mutate(id, (r) => {
+    const v = r.verification;
+    if (r.status !== "Verifying" || !v || v.state !== "pending") return null;
+    const owner = isReporter(r, who);
+    if (!owner && !communityOpen(r)) return null;
+    const key = (who.email || who.name).toLowerCase();
+    const seen = [...v.confirmations, ...v.disputes].some((x) => x.key === key);
+    if (seen) return null;
+    const entry = { key, name: who.name, at: nowIso(), role: owner ? "reporter" : "community", note: note || "", image: image || null };
+    const by = { name: `${who.name} (${owner ? "reporter" : "citizen"})`, employeeId: "" };
+
+    if (verdict === "not-fixed") {
+      outcome = "reopened";
+      const base = { ...r, verification: { ...v, disputes: [...v.disputes, entry] } };
+      const reason = owner
+        ? `the citizen who reported it says the work is not done${note ? ` (“${note}”)` : ""}.`
+        : `a citizen nearby says the work is not done${note ? ` (“${note}”)` : ""}.`;
+      return reopenWithEvidence(base, reason, by, "dispute");
+    }
+    if (verdict !== "fixed") return null;
+    const confirmations = [...v.confirmations, entry];
+    const community = confirmations.filter((c) => c.role === "community").length;
+    if (owner || community >= COMMUNITY_CONFIRMS_NEEDED) {
+      outcome = "confirmed";
+      let next = {
+        ...r,
+        status: "Resolved",
+        // SLA is judged on when the work was claimed, not on how fast citizens answered.
+        resolvedAt: v.claimedAt,
+        payment: "released",
+        verification: { ...v, confirmations, state: "confirmed", confirmedAt: nowIso() },
+        proofHistory: finishProofRound(r, "confirmed"),
+      };
+      const detail = owner
+        ? `Fix confirmed by the citizen who reported it (${who.name}). Contractor payment released.`
+        : `Fix confirmed by ${community} citizens nearby. Contractor payment released.`;
+      next = logAction(next, by, "confirm", detail);
+      return logUpdate(next, "Resolved", detail);
+    }
+    outcome = "counted";
+    const detail = `${who.name} confirmed the fix (${community}/${COMMUNITY_CONFIRMS_NEEDED} community confirmations).`;
+    const next = logAction({ ...r, verification: { ...v, confirmations } }, by, "vote", detail);
+    return logUpdate(next, "Verifying", detail);
+  });
+  return report ? { report, outcome } : null;
+}
+
+/**
+ * Drive mode evidence: a rider hit a pothole at (lat,lng). If that spot belongs
+ * to a pothole that was claimed fixed (Verifying) or closed (Resolved), the hit
+ * is recorded on it, and hits from DRIVE_REOPEN_RIDES separate rides reopen it.
+ * Returns { report, rides, reopened } or null when no fixed pothole is nearby.
+ */
+export function recordDriveHit({ lat, lng, severity, joltPeak = null, driveId, rider = "" }) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  let best = null;
+  readReports().forEach((r) => {
+    if (r.category !== "Pothole" || !(r.status === "Verifying" || r.status === "Resolved")) return;
+    if (!Number.isFinite(r.latitude) || !Number.isFinite(r.longitude)) return;
+    const d = distanceMeters({ lat, lng }, { lat: r.latitude, lng: r.longitude });
+    if (d <= DRIVE_MATCH_M && (!best || d < best.d)) best = { id: r.id, d };
+  });
+  if (!best) return null;
+  let rides = 0, reopened = false;
+  const report = mutate(best.id, (r) => {
+    const v = r.verification || { state: "legacy", round: 0, confirmations: [], disputes: [], driveHits: [] };
+    const hit = { at: nowIso(), lat, lng, severity, joltPeak, driveId: driveId || "drive", rider, distanceM: Math.round(best.d) };
+    const driveHits = [...(v.driveHits || []), hit];
+    rides = new Set(driveHits.map((h) => h.driveId)).size;
+    const base = { ...r, verification: { ...v, driveHits } };
+    if (rides >= DRIVE_REOPEN_RIDES) {
+      reopened = true;
+      const reason = `Drive mode sensors on ${rides} separate rides still hit a ${severity || ""} pothole within ${DRIVE_MATCH_M} m of the “fixed” spot.`.replace("  ", " ");
+      return reopenWithEvidence(base, reason, { name: "Drive mode sensors", employeeId: "" }, "drive-reopen");
+    }
+    const detail = `A Drive mode rider still hit a pothole here (${Math.round(best.d)} m away). ${DRIVE_REOPEN_RIDES - rides} more ride will reopen it.`;
+    const next = logAction(base, { name: "Drive mode sensors", employeeId: "" }, "drive-hit", detail);
+    return logUpdate(next, r.status, detail);
+  });
+  return report ? { report, rides, reopened } : null;
+}
+
+/** Supervisor spot audit: pick up to n random closed issues not audited yet. */
+export function drawAuditSample(by, n = 2) {
+  const pool = readReports().filter((r) => r.status === "Resolved" && !r.audit);
+  const picked = [];
+  while (pool.length && picked.length < n) picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+  picked.forEach((id) => mutate(id, (r) => logAction(
+    { ...r, audit: { state: "pending", at: nowIso(), by } }, by, "audit",
+    `Picked for a random supervisor site audit by ${actorLabel(by)}.`)));
+  return picked;
+}
+
+export function recordAudit(id, by, passed, note) {
+  return mutate(id, (r) => {
+    if (!r.audit || r.audit.state !== "pending") return null;
+    const audit = { ...r.audit, state: passed ? "passed" : "failed", doneAt: nowIso(), doneBy: by, note: note || "" };
+    if (passed) {
+      const next = { ...r, audit };
+      return logAction(next, by, "audit", `Site audit passed — ${actorLabel(by)}.${note ? " " + note : ""}`);
+    }
+    return reopenWithEvidence({ ...r, audit }, `failed a supervisor site audit by ${actorLabel(by)}${note ? ` (“${note}”)` : ""}.`, by, "audit-fail");
+  });
+}
+
+/**
+ * Accountability per officer, from every proof they ever submitted.
+ * trust = confirmed / (confirmed + reopened); null until one claim is settled.
+ */
+export function officerTrust(reports = readReports()) {
+  const map = new Map();
+  reports.forEach((r) => (r.proofHistory || []).forEach((h) => {
+    const id = h.by?.employeeId || h.by?.name;
+    if (!id) return;
+    const row = map.get(id) || { employeeId: h.by?.employeeId || "", name: h.by?.name || id, claims: 0, confirmed: 0, reopened: 0, pending: 0 };
+    row.claims += 1;
+    if (h.outcome === "confirmed") row.confirmed += 1;
+    else if (h.outcome === "reopened") row.reopened += 1;
+    else row.pending += 1;
+    map.set(id, row);
+  }));
+  return [...map.values()].map((o) => {
+    const settled = o.confirmed + o.reopened;
+    return { ...o, trust: settled ? Math.round((o.confirmed / settled) * 100) : null, underReview: o.reopened >= 2 };
+  }).sort((a, b) => (a.trust ?? 101) - (b.trust ?? 101) || b.reopened - a.reopened);
+}
+
+/**
+ * Small perceptual hash (dHash, 64 bits as hex) of an image URL or element.
+ * The image is drawn at 144×128 and averaged in 16×16 blocks, so the hash
+ * reflects the whole picture rather than a few sampled pixels.
+ */
+export async function imageDHash(src) {
+  const img = typeof src === "string" ? await new Promise((res, rej) => {
+    const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src;
+  }) : src;
+  const W = 144, H = 128, B = 16;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  const cells = [];
+  for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 9; cx++) {
+    let sum = 0;
+    for (let y = cy * B; y < cy * B + B; y++) for (let x = cx * B; x < cx * B + B; x++) {
+      const k = (y * W + x) * 4; sum += d[k] * 0.299 + d[k + 1] * 0.587 + d[k + 2] * 0.114;
+    }
+    cells.push(sum / (B * B));
+  }
+  let bits = "";
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits += cells[y * 9 + x] > cells[y * 9 + x + 1] ? "1" : "0";
+  let hex = "";
+  for (let i = 0; i < 64; i += 4) hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+  return hex;
+}
+
+export function hashDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return 64;
+  let n = 0;
+  for (let i = 0; i < a.length; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x) { n += x & 1; x >>= 1; }
+  }
+  return n;
+}

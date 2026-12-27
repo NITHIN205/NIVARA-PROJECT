@@ -183,6 +183,7 @@ const TRANSIENT_AUTH_KEYS = ["nivara.pendingAuthority", "nivara.otpUser"];
 
 export function endSession() {
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem("nivara.officerToken");
   TRANSIENT_AUTH_KEYS.forEach((key) => sessionStorage.removeItem(key));
   window.dispatchEvent(new CustomEvent("nivara:session-changed", { detail: null }));
 }

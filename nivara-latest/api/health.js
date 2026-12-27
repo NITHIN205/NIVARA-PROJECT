@@ -27,7 +27,7 @@ function redisEnvPresent(env = process.env) {
 
 async function defaultPing() {
   const { Redis } = require("@upstash/redis");
-  const redis = Redis.fromEnv();
+  const redis = new Redis(require("./_lib/redis-env.js").redisEnv());
   return redis.ping();
 }
 

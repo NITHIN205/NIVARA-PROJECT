@@ -2,26 +2,28 @@
 
 This folder is the complete current site, as deployed on Vercel.
 
-## Integrated features
-- **NIVARA Guide chatbot** (`js/chatbot.js`, `api/chat.js`, `api/_lib/`) —
-  website-wide AI assistant; works with free providers (Groq, Gemini) or
-  OpenAI/Anthropic, and can answer from this GitHub repository.
-- **Spoken chatbot replies** (`js/chatbot-voice.js`, `api/tts.js`) — natural
-  Indian-English voice via Sarvam AI "Bulbul" (OpenAI backup, browser voice
-  fallback), with a speaker on/off button and a spoken welcome.
-- **Duplicate report detection** (`api/duplicate-check.js`,
-  `js/api/duplicate-api.js`, `js/api/duplicate-local.js`) — same photo at the
-  same location is blocked; local browser check plus cross-device Redis check.
-- **Spoken duplicate notice** (`js/report.js`, `report.html`) — when a
-  duplicate is found the popup says "This issue has already been reported.
-  Its reference number is … Please try reporting a new issue." in the same
-  Sarvam voice as the chatbot. The two fixed sentences are pre-loaded so the
-  voice starts instantly.
-- **Logo replays the loader** (`js/logo-replay.js`, one line in `index.html`)
-  — clicking the NIVARA logo on the home page shows the "Rendering the city"
-  loading screen again, then returns to the top of the home screen.
-- Helper scripts: `deploy.command` (deploy to Vercel), `serve.command` (local
-  preview), `add-sarvam-key.command` (save the Sarvam key in Vercel).
+## Features
+- **Civic reports** shared between devices (`api/reports.js`, `js/sync.js`),
+  with photos, a city map, hotspots, and offline reports that are sent when the
+  internet is back (`js/offline.js`, `sw.js`).
+- **Duplicate detection** (`api/duplicate-check.js`): the same problem at the
+  same place is caught, and the popup is read out.
+- **Photo analysis** that fills in the report (`api/analyze-photo.js`) and
+  **repair checks** from before/after photos (`api/verify-repair.js`).
+- **AI city officer** (`api/city-officer.js`, `js/city-officer.js`): a daily
+  repair plan in the authority console, with one officer's route at a time on
+  Google Maps (`js/route-map.js`).
+- **Drive mode** (`drive.html`, `js/drive.js`): pothole warnings while driving,
+  from the phone camera and known reports.
+- **City news** (`api/news.js`, `js/news.js`): Bengaluru weather, air quality
+  and headlines from the newspapers' own feeds, refreshed every hour.
+- **NIVARA Guide chatbot** (`js/chatbot.js`, `api/chat.js`) with spoken replies.
+- **One natural voice** for the chatbot, the popups and Drive mode
+  (`api/tts.js`, `js/voice-player.js`, recordings in `assets/voice`).
+- The loading animation also plays for "Report an issue" (`js/page-loader.js`),
+  the site always opens at the top of the home page, and the menu is in capitals
+  on one line.
+- Tests: `node --test tests/*.cjs`.
 
 ## Keys
 API keys are **not** in this repository. They live in Vercel's encrypted

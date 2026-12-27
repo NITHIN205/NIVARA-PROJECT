@@ -101,7 +101,7 @@ test("implementation questions surface the actual code", async () => {
   const rs = await top("how is the CO2 saving calculated in code");
   assert.ok(rs.some((r) => r.source === "js/main.js" && /initCalculator/.test(r.title)), titles(rs));
   const store = await top("where are reports stored localStorage key");
-  assert.ok(store.some((r) => /store\.js|reports-api|main\.js/.test(r.source)), titles(store));
+  assert.ok(store.some((r) => /store\.js|sync\.js|offline\.js|reports-api|main\.js/.test(r.source)), titles(store));
 });
 
 test("current page and section boost relevant passages", async () => {

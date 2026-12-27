@@ -5,7 +5,7 @@ import {
   loadGoogleMaps, getMapId, makePin, mapsPlaceholder,
   lookupAddress, googleMapsRejected, onMapsRejected,
 } from "./maps.js?v=20261020d";
-import { createOsmIssueMap } from "./osm-map.js?v=20261020d";
+import { createOsmIssueMap } from "./osm-map.js?v=20261224g3";
 
 const CENTER = { lat: 12.9716, lng: 77.5946 };
 

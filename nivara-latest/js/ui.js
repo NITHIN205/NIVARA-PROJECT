@@ -46,9 +46,10 @@ export function mountNav(active) {
         <ul class="nav-links" id="navLinks">
           <li><a href="index.html"${page === "home" ? ' class="is-active"' : ""}>Home</a></li>
           <li><a href="index.html#explore"${page === "explore" ? ' class="is-active"' : ""}>SDG 11</a></li>
+          <li><a href="index.html#news">City news</a></li>
           <li><a href="map.html"${page === "map" ? ' class="is-active"' : ""}>Map</a></li>
           <li><a href="my-reports.html"${page === "my-reports" ? ' class="is-active"' : ""}>My reports</a></li>
-          <li><a href="drive.html"${page === "drive" ? ' class="is-active"' : ""}>Drive mode</a></li>
+          <li data-signed-in${getSession() ? "" : " hidden"}><a href="drive.html"${page === "drive" ? ' class="is-active"' : ""}>Drive mode</a></li>
           <li><a href="index.html#about">About</a></li>
           <li class="nav-mobile-auth" data-mobile-auth></li>
           <li class="nav-mobile-cta"><a class="btn btn-primary" href="login.html?next=report.html&amp;msg=report">＋ Report an issue</a></li>
@@ -99,6 +100,8 @@ function renderAccountControls() {
     .querySelectorAll("[data-account-slot], [data-nav-account], .nav-signin")
     .forEach((el) => { el.outerHTML = accountControlsHtml(); });
   const session = getSession();
+  // Drive mode is for signed-in users only: hide its tab when signed out.
+  document.querySelectorAll("[data-signed-in]").forEach((el) => { el.hidden = !session; });
   document.querySelectorAll("[data-mobile-auth]").forEach((el) => {
     el.innerHTML = session
       ? `<button type="button" data-sign-out>Sign out · ${escapeHtml(session.name)}</button>`

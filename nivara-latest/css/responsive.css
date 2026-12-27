@@ -12,6 +12,61 @@
   .nav-cta, .nav-signin { padding: 10px 16px; font-size: 0.86rem; margin-left: 6px; }
 }
 
+/* Menu words always stay on one line. */
+.nav-links a, .nav-cta, .nav-signin, .nav-account__btn { white-space: nowrap; }
+.nav-cta, .nav-signin, .nav-account, .nav .logo { flex-shrink: 0; }
+
+/* Signed in, the home page has the most to fit (Drive mode and the account
+   button too). The bar is never wider than the page, so it needs the tighter
+   spacing on large screens as well. */
+@media (min-width: 1141px) {
+  body:not([data-page]) .nav-inner:has([data-nav-account]) { gap: 14px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links { gap: 15px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links a { font-size: 0.88rem; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-cta { padding: 10px 16px; font-size: 0.86rem; margin-left: 6px; }
+}
+
+@media (min-width: 1141px) {
+  body:not([data-page]) .nav-account__name { max-width: 96px; }
+}
+/* Small laptop windows: the account button shows the initials only. */
+@media (min-width: 1141px) and (max-width: 1279px) {
+  body:not([data-page]) .nav-account__name { display: none; }
+  body:not([data-page]) .nav-account__btn { padding: 5px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links { gap: 13px; }
+}
+
+/* The menu is in capitals on every page. Capitals are wider, so they are set
+   a little smaller to keep everything on one line. */
+.nav-links a, .nav-links button, .nav-cta, .nav-signin { text-transform: uppercase; letter-spacing: 0.03em; }
+@media (min-width: 1141px) {
+  .nav-links a { font-size: 0.8rem; }
+  .nav-links { gap: 19px; }
+  .nav-cta, .nav-signin { font-size: 0.78rem; }
+  body:not([data-page]) .nav-inner .nav-links { gap: 15px; }
+  body:not([data-page]) .nav-inner .nav-links a { font-size: 0.78rem; }
+  body:not([data-page]) .nav-inner .nav-cta, body:not([data-page]) .nav-inner .nav-signin { font-size: 0.76rem; padding: 10px 15px; margin-left: 4px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links { gap: 12px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links a { font-size: 0.74rem; letter-spacing: 0.02em; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-cta { font-size: 0.74rem; padding: 10px 14px; }
+}
+
+/* From here the bar has its full width, so the words can be larger. */
+@media (min-width: 1280px) {
+  .nav-links { gap: 24px; }
+  .nav-links a { font-size: 0.92rem; }
+  .nav-cta, .nav-signin { font-size: 0.88rem; }
+  .nav-inner:has([data-nav-account]) .nav-links { gap: 19px; }
+  body[data-page] .nav-account__name { max-width: 110px; }
+  body:not([data-page]) .nav-inner .nav-links { gap: 17px; }
+  body:not([data-page]) .nav-inner .nav-links a { font-size: 0.9rem; }
+  body:not([data-page]) .nav-inner .nav-cta, body:not([data-page]) .nav-inner .nav-signin { font-size: 0.86rem; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links { gap: 12px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links a { font-size: 0.82rem; }
+  body:not([data-page]) .nav-account__name { max-width: 88px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-cta { font-size: 0.8rem; }
+}
+
 @media (max-width: 1140px) {
   .nav-links {
     position: fixed; inset: 64px 0 auto 0; flex-direction: column; gap: 0;

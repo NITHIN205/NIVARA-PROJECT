@@ -13,9 +13,11 @@
 
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
-    <link rel="stylesheet" href="css/responsive.css?v=20261020e" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261228d" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
     <link rel="stylesheet" href="css/console.css?v=20261020e" />
+    <link rel="stylesheet" href="css/verify.css?v=20261224v" />
+    <link rel="stylesheet" href="css/ai.css?v=20261227r" />
   </head>
   <body data-page="console">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -46,6 +48,8 @@
           <section aria-label="Key metrics">
             <div class="kpi-grid console-kpis" id="kpiGrid"></div>
           </section>
+
+          <section class="glass hotspot-card co-card" id="cityOfficer" aria-label="AI city officer: today's repair plan"></section>
 
           <section class="console-charts" aria-label="Resolution analytics">
             <article class="glass chart-box">
@@ -78,6 +82,8 @@
             </article>
           </section>
 
+          <section class="glass hotspot-card" id="hotspotCard" aria-label="Pothole hotspot forecast"></section>
+
           <section class="console-split">
             <div class="console-queue-col">
               <div class="glass map-tools queue-toolbar">
@@ -103,6 +109,7 @@
                 <p class="side-card__sub">Live workload · click to filter</p>
                 <div class="roster" id="rosterList"></div>
               </section>
+              <section class="glass side-card trust-card" id="trustCard" aria-label="Fix verification and officer trust"></section>
               <section class="glass side-card" aria-label="Ward performance">
                 <h3>Ward performance</h3>
                 <p class="side-card__sub">Open · SLA compliance</p>
@@ -132,6 +139,10 @@
     </div>
     <div class="toast-stack" data-toast-stack aria-live="polite"></div>
 
-    <script type="module" src="js/console.js?v=20261020e"></script>
+    <script src="js/config.js?v=20261020e"></script>
+    <script src="js/config.local.js?v=20261020e"></script>
+    <script type="module" src="js/console.js?v=20261227r"></script>
+    <script type="module" src="js/sync.js?v=20261226y"></script>
+    <script src="js/page-loader.js?v=20261227a" defer></script>
   </body>
 </html>

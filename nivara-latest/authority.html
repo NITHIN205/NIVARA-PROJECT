@@ -13,10 +13,18 @@
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
-    <link rel="stylesheet" href="css/auth.css?v=20261020e" />
+    <link rel="stylesheet" href="css/auth.css?v=20261228d" />
   </head>
   <body data-page="authority" data-auth-role="authority">
     <a class="skip-link" href="#main">Skip to content</a>
+    <div class="loader is-done" id="loader" style="z-index: 500" role="status" aria-live="polite">
+      <div class="loader-mark">
+        <strong>NIVARA</strong>
+        <div class="loader-bar" aria-hidden="true"><span></span></div>
+        <p>Rendering the city</p>
+      </div>
+    </div>
+    <script src="js/page-loader.js?v=20261227a"></script>
 
     <header class="auth-topbar">
       <a class="logo" href="index.html">
@@ -178,7 +186,7 @@
 
               <label class="auth-check">
                 <input type="checkbox" id="signupTerms" />
-                <span>I agree to the NIVARA community guidelines and understand reports are stored on this device.</span>
+                <span>I agree to the NIVARA community guidelines and understand my reports are saved in NIVARA's shared database, where officers can see them. Public reports are visible to everyone.</span>
               </label>
 
               <button class="btn btn-primary btn-auth" type="submit">Create my account →</button>
@@ -286,7 +294,7 @@
           </div>
 
           <p class="auth-note" style="margin-top:22px">
-            No municipal system is connected. Accounts live in this browser only — see
+            No municipal system is connected. Accounts live in this browser only; reports are shared — see
             <a class="auth-link" href="index.html#about">About NIVARA</a>.
           </p>
         </div>
@@ -387,6 +395,6 @@
 
     <div class="toast-stack" data-toast-stack aria-live="polite"></div>
 
-    <script type="module" src="js/login.js?v=20261020e"></script>
+    <script type="module" src="js/login.js?v=20261226s"></script>
   </body>
 </html>

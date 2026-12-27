@@ -23,6 +23,7 @@
 // same typed method surface as @upstash/redis v1.40.
 
 const { Redis } = require("@upstash/redis");
+const { redisEnv } = require("./_lib/redis-env.js");
 const {
   withinRadius,
   haversineMetres,
@@ -204,8 +205,7 @@ module.exports = async function handler(req, res) {
   // when the variables are missing — it logs and returns a broken client
   // whose requests fail later with a confusing error. Detect it here so
   // production returns a truthful 503 immediately.
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { url, token } = redisEnv(process.env);
   if (!url || !token) {
     console.warn("NIVARA duplicate-check: Upstash Redis env vars are not set (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN).");
     sendJson(res, 503, { error: "Duplicate check is not configured.", unavailable: true, redisConfigured: false });

@@ -8,13 +8,13 @@
     <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
-    <link rel="stylesheet" href="css/responsive.css?v=20261020e" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261228d" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
-    <link rel="stylesheet" href="css/drive.css?v=20261221a" />
+    <link rel="stylesheet" href="css/drive.css?v=20261226o" />
   </head>
   <body data-page="drive">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -34,7 +34,7 @@
 
         <p class="drive-safety glass" role="note">
           <span aria-hidden="true">⚠</span>
-          <span><b>Drive safely.</b> Mount the phone and let automatic detection work, or let a passenger tap the buttons. Never handle the phone while you are driving.</span>
+          <span><b>Drive safely.</b> Mount the phone with its back camera facing the road and let automatic detection work, or let a passenger tap the buttons. Never handle the phone while you are driving.</span>
         </p>
 
         <section class="drive-grid">
@@ -46,6 +46,46 @@
                 <h2 id="driveState">Ready to start</h2>
               </div>
               <span class="badge badge-muted" id="driveBadge"><i class="badge-dot"></i> Idle</span>
+            </div>
+
+            <div class="dash mb" id="dash">
+              <div class="drive-map" id="driveMap" role="region" aria-label="Live drive map">
+                <div class="map-loading-message">Loading Google Maps…</div>
+              </div>
+              <aside class="mb-panel">
+                <div class="mb-speed"><b id="dashSpeed">0</b><small>KM/H</small></div>
+                <div class="mb-bar" title="Road jolt"><i id="dashJolt"></i></div>
+                <dl class="mb-stats">
+                  <div><dt>GOVT BILL</dt><dd id="dashBill">₹0</dd></div>
+                  <div><dt>POTHOLES</dt><dd id="dashCount">0</dd></div>
+                  <div><dt>DISTANCE</dt><dd><span id="dashDist">0.0</span> <small>km</small></dd></div>
+                </dl>
+                <div class="mb-mode"><span>DETECTION</span><b id="dashMode" title="A = automatic, M = manual">A</b></div>
+              </aside>
+              <div class="mb-top" aria-live="polite">
+                <span class="dash-state" id="dashState">READY</span>
+                <b id="dashClock">--:--</b>
+                <span id="dashHeading">N 000°</span>
+              </div>
+              <div class="dash-alert" id="dashAhead" hidden>
+                <i class="hex">!</i>
+                <div><b id="dashAheadDist">— M</b><small id="dashAheadText">POTHOLE AHEAD</small></div>
+              </div>
+              <div class="dash-pop" id="dashPop" aria-hidden="true"></div>
+              <div class="dash-boot" id="dashBoot" hidden><span>NIVARA · DRIVE</span><b id="dashBootText">READY</b><i></i></div>
+              <div class="dash-done" id="dashDone" hidden>
+                <span>RIDE COMPLETE</span>
+                <div class="dash-done__grid">
+                  <div><b id="doneKm">0.0</b><small>KM</small></div>
+                  <div><b id="donePot">0</b><small>POTHOLES</small></div>
+                  <div><b id="doneBill">₹0</b><small>GOVT BILL</small></div>
+                </div>
+                <button type="button" id="doneClose">Close</button>
+              </div>
+              <button class="dash-recenter" id="mapRecenter" type="button" hidden>Re-centre</button>
+            </div>
+            <div class="drive-map__bar">
+              <span id="mapNote">Your route and potholes appear here during a drive.</span>
             </div>
 
             <div class="drive-readouts">
@@ -66,9 +106,26 @@
               <span>Automatic detection (motion sensor)</span>
             </label>
 
+            <label class="drive-toggle">
+              <input type="checkbox" id="camDetect" />
+              <span>Camera AI: spot potholes ahead</span>
+            </label>
+            <div class="cam" id="camPanel" hidden>
+              <video id="camVideo" playsinline muted></video>
+              <canvas id="camCanvas" aria-label="Potholes found by the camera"></canvas>
+              <span class="cam-status" id="camStatus" role="status"></span>
+            </div>
+            <div class="cam-test">
+              <span>Try it without driving:</span>
+              <button class="btn btn-sm" id="camSample" type="button">Sample clip</button>
+              <label class="btn btn-sm" for="camFile">Your video or photo</label>
+              <input class="sr-only" id="camFile" type="file" accept="video/*,image/*" />
+            </div>
+
             <div class="drive-actions">
               <button class="btn btn-primary drive-start" id="driveStart" type="button">▶ Start drive</button>
               <button class="btn btn-ghost" id="driveStop" type="button" hidden>■ End drive</button>
+              <button class="btn btn-ghost" id="demoRide" type="button">▶ Demo ride</button>
             </div>
             <p class="drive-hint" id="driveHint">Allow location and motion access when your browser asks.</p>
           </div>
@@ -121,6 +178,9 @@
 
     <script src="js/config.js?v=20261020e"></script>
     <script src="js/config.local.js?v=20261020e"></script>
-    <script type="module" src="js/drive.js?v=20261221a"></script>
+    <script src="js/voice-player.js?v=20261228b"></script>
+    <script type="module" src="js/drive.js?v=20261228a"></script>
+    <script type="module" src="js/sync.js?v=20261226y"></script>
+    <script src="js/page-loader.js?v=20261227a" defer></script>
   </body>
 </html>

@@ -18,7 +18,7 @@ body[data-auth] { min-height: 100vh; }
 .auth-topbar .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-weight: 800; letter-spacing: 0.08em; font-size: 1.2rem; }
 .auth-topbar .logo img { width: 30px; height: 30px; }
 .auth-topbar nav { display: flex; align-items: center; gap: 18px; }
-.auth-topbar nav a { color: var(--muted); font-size: 0.9rem; font-weight: 600; transition: color .2s; }
+.auth-topbar nav a { color: var(--muted); font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; transition: color .2s; }
 .auth-topbar nav a:hover { color: var(--text); }
 .auth-topbar nav .btn { padding: 9px 18px; font-size: 0.88rem; }
 

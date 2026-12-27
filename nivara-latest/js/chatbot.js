@@ -186,7 +186,7 @@
         "• Search by title, location, or reference number\n" +
         "• Filter by status (Reported, Acknowledged, In Progress, Resolved)\n" +
         "• Open any card for the full timeline of authority actions\n" +
-        "Data lives in this browser's storage only.",
+        "Reports are kept in NIVARA's shared database, so they follow you to other devices.",
       chips: [
         { label: "Open My reports", to: "my-reports.html" },
         { label: "Track by reference", ask: "How do I track my report?" },
@@ -341,11 +341,12 @@
         "my reports stored": 6, "browser only": 5,
       },
       reply:
-        "Your data stays on this device:\n" +
-        "• Reports, sign-in records, and demo seeds live in this browser's **localStorage**\n" +
+        "Where things are kept:\n" +
+        "• Reports and their photos are saved in NIVARA's **shared database**, so city officers can see them on any device\n" +
+        "• Public reports are visible to everyone; private ones only to officers and the person who made them\n" +
+        "• Accounts and sample reports stay in this browser's **localStorage**\n" +
         "• Nothing is sent to a municipal server — NIVARA is an academic demonstration\n" +
-        "• Clearing your site data resets the whole demonstration\n" +
-        "The public issue map only shows reports shared from this same browser.",
+        "• Your email address is never sent with a report",
       chips: [{ label: "What is NIVARA?", ask: "What is NIVARA?" }],
     },
     {
@@ -489,6 +490,7 @@
      --------------------------------------------------------- */
   function renderRich(text) {
     const esc = String(text || "")
+      .replace(/\s?【[^】]*】?/g, "") // the AI's own source marks; sources are listed below the answer
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
@@ -1281,8 +1283,7 @@
           return;
         }
         botSay(
-          "Hi! I'm the **NIVARA Guide**. Ask me anything about this website — what each page and section shows, how features and calculations work, what a number or button means, or how to report and track an issue. I can answer in your language.\n\n" +
-            "_Your questions and a summary of the page you're on are sent to an AI service to answer them; passwords and codes never are._",
+          "Hi! I'm the **NIVARA Guide**. Ask me anything about this website — what each page and section shows, how features and calculations work, what a number or button means, or how to report and track an issue. I can answer in your language.",
           [
             { label: "How do I report an issue?", ask: "How do I report an issue?" },
             { label: "Track a report", ask: "How do I track my report?" },

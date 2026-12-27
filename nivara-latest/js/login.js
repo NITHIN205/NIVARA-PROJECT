@@ -11,7 +11,7 @@ import {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const EMPLOYEE_RE = /^NVR-OFF-\d{3,5}$/i;
 
-const REDIRECT = { citizen: "my-reports.html", authority: "console.html" };
+const REDIRECT = { citizen: "index.html", authority: "console.html" };
 
 // Deep-link support: ?next=page.html sends citizens there after sign-in,
 // ?msg=report shows the "sign in to report" notice. Both are validated —
@@ -281,7 +281,12 @@ function withLoading(button, task, { delay = 850 } = {}) {
 function completeSignIn(session, message) {
   showToast(message, "success", `Welcome, ${session.name.split(" ")[0]}`);
   const target = session.role === "citizen" && safeNext ? safeNext : REDIRECT[session.role];
-  setTimeout(() => { location.href = target; }, 700);
+  // Play the "Rendering the city" loader on the way out. Home shows the same
+  // loader as it opens, so it carries on there; other pages get it in full here.
+  setTimeout(() => {
+    if (window.NivaraLoader) window.NivaraLoader.go(target, { continues: target === REDIRECT.citizen });
+    else location.href = target;
+  }, 700);
 }
 
 /* ------------------------------------------------------------- form flows */
@@ -381,6 +386,11 @@ function bindAuthoritySignin() {
 
     const button = $("button[type='submit']", form);
     withLoading(button, () => {
+      officerPass = fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "officer", employeeId: idInput.value.trim(), code: code.value }),
+      }).then((r) => r.json()).then((r) => r.token || "").catch(() => "");
       sessionStorage.setItem("nivara.pendingAuthority", JSON.stringify({
         employeeId: idInput.value.trim(),
         trusted: device.checked,
@@ -469,7 +479,10 @@ function bindOtp() {
   });
 }
 
-function verifyOtp() {
+// Server-signed pass that lets this officer change shared reports.
+let officerPass = Promise.resolve("");
+
+async function verifyOtp() {
   const code = otpValue();
   if (code.length !== otpInputs.length) {
     showToast("Enter all six digits.", "warning");
@@ -488,6 +501,8 @@ function verifyOtp() {
     return;
   }
   clearInterval(otpTimer);
+  const pass = await Promise.race([officerPass, new Promise((r) => setTimeout(r, 4000, ""))]);
+  if (pass) localStorage.setItem("nivara.officerToken", pass);
   completeSignIn(createSession("authority", user), "Identity verified. Opening the authority console.");
 }
 

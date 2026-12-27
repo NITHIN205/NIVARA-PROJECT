@@ -18,6 +18,71 @@ const ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 
+// Google-like look without a key: OpenFreeMap's "Liberty" vector style (light
+// roads, green parks, blue water) drawn by MapLibre inside Leaflet. If any of
+// it fails to load, the plain OpenStreetMap tiles above are used instead.
+const LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+const MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css";
+const MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+const MAPLIBRE_LEAFLET_JS = "https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js";
+const LIBERTY_ATTRIBUTION =
+  '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error("load failed: " + src));
+    document.head.append(s);
+  });
+}
+
+// Recolour the vector map with Google Maps' default palette: light grey land,
+// white streets with grey edges, yellow highways, blue water, green parks.
+function googlify(gl) {
+  const set = (id, prop, value) => { try { gl.setPaintProperty(id, prop, value); } catch { /* layer lacks prop */ } };
+  for (const layer of gl.getStyle().layers || []) {
+    const id = layer.id;
+    if (layer.type === "background") { set(id, "background-color", "#f1f3f4"); continue; }
+    if (layer.type === "fill") {
+      if (/water/.test(id)) set(id, "fill-color", "#aadaff");
+      else if (/park|wood|grass|forest|green|cemetery|golf|pitch|garden|nature/.test(id)) set(id, "fill-color", "#c3ecb2");
+      else if (/building/.test(id)) { set(id, "fill-color", "#e8e9ed"); set(id, "fill-outline-color", "#dcdde1"); }
+      else if (/landuse|landcover|residential|industrial|commercial|retail|aeroway|hospital|school/.test(id)) set(id, "fill-color", "#eceff1");
+      continue;
+    }
+    if (layer.type === "line") {
+      if (/water|river|stream|canal/.test(id)) { set(id, "line-color", "#aadaff"); continue; }
+      if (!/road|highway|bridge|tunnel|street|path|track/.test(id)) continue;
+      const casing = /casing|outline/.test(id);
+      const major = /motorway/.test(id);
+      if (/rail/.test(id)) continue;
+      if (major) set(id, "line-color", casing ? "#f1c55a" : "#fde293");
+      else set(id, "line-color", casing ? "#d6d9de" : "#ffffff");
+      continue;
+    }
+    if (layer.type === "symbol") {
+      set(id, "text-color", /water/.test(id) ? "#4a8bc2" : "#5f6368");
+      set(id, "text-halo-color", "#ffffff");
+    }
+  }
+}
+
+let libertyPromise;
+function loadLiberty() {
+  if (libertyPromise) return libertyPromise;
+  libertyPromise = (async () => {
+    if (!document.querySelector("link[data-nivara-maplibre]")) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet"; link.href = MAPLIBRE_CSS; link.setAttribute("data-nivara-maplibre", "");
+      document.head.append(link);
+    }
+    if (!window.maplibregl) await loadScript(MAPLIBRE_JS);
+    if (!window.L?.maplibreGL) await loadScript(MAPLIBRE_LEAFLET_JS);
+    if (!window.L?.maplibreGL) throw new Error("MapLibre layer unavailable");
+  })().catch((err) => { libertyPromise = null; throw err; });
+  return libertyPromise;
+}
+
 let leafletPromise;
 
 /** Load Leaflet once (CSS + JS) and resolve with `window.L`. */
@@ -50,7 +115,7 @@ export function loadLeaflet() {
   return leafletPromise;
 }
 
-function baseMap(container, center, zoom) {
+async function baseMap(container, center, zoom) {
   const L = window.L;
   container.innerHTML = "";
   const map = L.map(container, {
@@ -60,10 +125,31 @@ function baseMap(container, center, zoom) {
     attributionControl: true,
     scrollWheelZoom: true,
   });
-  L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION, maxNativeZoom: 19 }).addTo(map);
+  try {
+    await loadLiberty();
+    const gl = L.maplibreGL({ style: LIBERTY_STYLE, attribution: LIBERTY_ATTRIBUTION }).addTo(map);
+    const glMap = gl.getMaplibreMap?.();
+    if (glMap) {
+      if (glMap.isStyleLoaded?.()) googlify(glMap);
+      else glMap.once("load", () => googlify(glMap));
+    }
+  } catch {
+    L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION, maxNativeZoom: 19 }).addTo(map);
+  }
   // The container is sized by CSS; Leaflet needs a nudge after the swap.
   setTimeout(() => map.invalidateSize(), 80);
   return map;
+}
+
+// Teardrop pin like Google Maps' markers, coloured by category.
+function pinIcon(color) {
+  return window.L.divIcon({
+    className: "nivara-pin",
+    html: `<svg width="26" height="36" viewBox="0 0 26 36" aria-hidden="true"><path d="M13 35s11-12.6 11-21.5C24 6.6 19.1 2 13 2S2 6.6 2 13.5C2 22.4 13 35 13 35z" fill="${color}" stroke="#ffffff" stroke-width="2"/><circle cx="13" cy="13.5" r="4.2" fill="#ffffff"/></svg>`,
+    iconSize: [26, 36],
+    iconAnchor: [13, 35],
+    popupAnchor: [0, -30],
+  });
 }
 
 const hasCoords = (r) =>
@@ -75,7 +161,7 @@ const hasCoords = (r) =>
  */
 export async function createOsmIssueMap(container, { center, zoom = 12, popupHtml, onSelect } = {}) {
   const L = await loadLeaflet();
-  const map = baseMap(container, center, zoom);
+  const map = await baseMap(container, center, zoom);
   const group = L.layerGroup().addTo(map);
 
   return {
@@ -84,12 +170,9 @@ export async function createOsmIssueMap(container, { center, zoom = 12, popupHtm
       group.clearLayers();
       for (const report of reports || []) {
         if (!hasCoords(report)) continue;
-        const marker = L.circleMarker([Number(report.latitude), Number(report.longitude)], {
-          radius: 9,
-          weight: 2,
-          color: "#ffffff",
-          fillColor: CATEGORY_COLORS[report.category] || "#00e5ff",
-          fillOpacity: 1,
+        const marker = L.marker([Number(report.latitude), Number(report.longitude)], {
+          icon: pinIcon(CATEGORY_COLORS[report.category] || "#00e5ff"),
+          title: report.title || "",
         });
         if (popupHtml) marker.bindPopup(popupHtml(report), { closeButton: true });
         marker.on("click", () => onSelect?.(report));
@@ -111,7 +194,7 @@ export async function createOsmIssueMap(container, { center, zoom = 12, popupHtm
  */
 export async function createOsmPicker(container, { center, zoom = 13, onPick, onMove } = {}) {
   const L = await loadLeaflet();
-  const map = baseMap(container, center, zoom);
+  const map = await baseMap(container, center, zoom);
   const marker = L.marker([center.lat, center.lng], { draggable: true, autoPan: true }).addTo(map);
 
   const pick = (lat, lng) => onPick?.(Number(lat), Number(lng));

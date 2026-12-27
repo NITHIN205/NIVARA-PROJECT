@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  if (typeof window === "undefined" || !("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window) || !window.SpeechSynthesisUtterance || !window.NivaraVoice) {
     return; // browser has no text-to-speech — chatbot keeps working silently
   }
 
@@ -20,13 +20,12 @@
   const SPEAKER_OFF =
     '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
 
-  // Spoken welcome, read in the Indian-English voice every time the chat is
-  // opened.
+  // The welcome message on the screen (js/chatbot.js), as it is said. Read every
+  // time the chat is opened. Reworded there? Change it here and record it again.
   const INTRO =
-    "Namaste! Welcome to NIVARA. I am your NIVARA Guide. " +
-    "Our website helps make cities cleaner, safer, and greener, for everyone. " +
-    "You can explore ideas for better cities, see live city data, and report problems like potholes or broken street lights. " +
-    "So, how may I help you today?";
+    "Hi! I'm the Nivara Guide. Ask me anything about this website, what each page and section shows, " +
+    "how features and calculations work, what a number or button means, or how to report and track an issue. " +
+    "I can answer in your language.";
 
   let enabled = true;
   try {
@@ -45,10 +44,8 @@
     // Most human-sounding first: Edge's neural voices, then Apple's Premium /
     // Enhanced Siri voices, then the standard ones.
     const PREFERRED = [
-      /Neerja/i, /Prabhat/i,
-      /(Isha|Veena|Rishi).*(Premium|Enhanced)/i,
-      /Google.*(India|IN)/i,
-      /Isha/i, /Veena/i, /Rishi/i, /Heera/i, /Ravi/i,
+      /Prabhat/i, /Rishi.*(Premium|Enhanced)/i, /Rishi/i, /Ravi/i, // men first
+      /Neerja/i, /Google.*(India|IN)/i, /Isha/i, /Veena/i, /Heera/i,
     ];
     const indian = voices.filter(isIN);
     voice =
@@ -66,34 +63,57 @@
   else synth.onvoiceschanged = pickVoice;
 
   /* ---------- text cleanup ---------- */
+  // One line of the message, written the way it is said.
+  function speakable(line) {
+    const spell = (t) => t.replace(/-/g, "").split("").join(" ");
+    let t = String(line || "")
+      .replace(/【[^】]*】?/g, " ") // source marks
+      .replace(/https?:\/\/\S+/g, " link ")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{FF0B}]/gu, " ")
+      .replace(/^\s*(\d+)[.)]\s+/, "$1: ")
+      .replace(/\b([\w-]+)\.html\b(\s+page\b)?/gi, (_, n) => n.replace(/-/g, " ") + " page")
+      .replace(/\bNVR-([A-Z0-9][A-Z0-9-]*)/g, (_, id) => "N V R, " + spell(id))
+      .replace(/\bNIVARA\b/g, "Nivara")
+      .replace(/\b(SDG|OTP|SLA|AQI)(s?)\b/g, (_, w, s) => spell(w) + (s ? "s" : ""))
+      .replace(/\be\.\s?g\.,?/gi, "for example,")
+      .replace(/\bi\.\s?e\.,?/gi, "that is,")
+      .replace(/\betc\.(?=\s*[a-z,;)])/g, "et cetera").replace(/\betc\b\.?/g, "et cetera.")
+      .replace(/₹\s?([\d,]+(?:\.\d+)?)/g, "$1 rupees")
+      .replace(/(\d)\s?%/g, "$1 percent")
+      .replace(/\b(\d+)\s?h\b/g, "$1 hours")
+      .replace(/\s&\s/g, " and ")
+      .replace(/([a-z])([A-Z])/g, (_, x, y) => x + " " + y.toLowerCase()) // localStorage
+      .replace(/([a-z])\/([a-z])/gi, "$1 or $2")
+      .replace(/\s+[—–-]\s+/g, ", ")
+      .replace(/[*_#`>|•·+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/\s+([.,;:!?)])/g, "$1")
+      .replace(/\(\s+/g, "(")
+      .replace(/\(\)/g, "")
+      .replace(/\.(\s*[).,;])/g, "$1")
+      .replace(/,\s*([.,;:!?])/g, "$1")
+      .trim();
+    if (!/[\p{L}\p{N}]/u.test(t)) return "";
+    return /[.!?:;।]["”’)]*$/.test(t) ? t : t + ".";
+  }
+
+  // The message as it is on the screen, line by line.
   function bubbleToText(bubble) {
     const copy = bubble.cloneNode(true);
     copy.querySelectorAll(".cb-sources, .cb-typing, .cb-status, svg, script, style").forEach((el) => el.remove());
-    // keep list items / paragraphs as separate sentences
-    copy.querySelectorAll("li, p, br, div").forEach((el) => el.insertAdjacentText("afterend", ". "));
-    let text = copy.textContent || "";
-    text = text
-      // drop technical asides such as "(link login.html?next=…)" or "(#report)"
-      .replace(/\((?:\s*link)?[^()]*?(?:\.html|\.js|\.css|[#?=&\/])[^()]*\)/gi, " ")
-      .replace(/https?:\/\/\S+/g, " link ")
-      .replace(/\b([\w-]+)\.html(?:\s+page)?\b/gi, (_, n) => n.replace(/-/g, " ") + " page")
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{FF0B}]/gu, " ")
-      .replace(/[*_#`>|•·]+/g, " ")
-      .replace(/\s*\.\s*(\.\s*)+/g, ". ")
-      .replace(/\s+/g, " ")
-      .replace(/\s+([.,;:!?])/g, "$1")
-      .trim();
-    return text;
+    const lines = copy.querySelectorAll(".cb-line");
+    return (lines.length ? [...lines].map((l) => l.textContent) : [copy.textContent]).map(speakable).filter(Boolean).join(" ");
   }
 
-  // Split text into sentence-sized pieces (max ~`limit` characters each).
-  function chunk(text, limit) {
+  // Split text into sentence-sized pieces (max ~`limit` characters each; the
+  // first piece can be shorter so that speech starts sooner).
+  function chunk(text, limit, first) {
     limit = limit || 200;
     const parts = text.split(/(?<=[.!?])\s+/);
     const out = [];
     let cur = "";
     parts.forEach((p) => {
-      if ((cur + " " + p).length > limit && cur) {
+      if ((cur + " " + p).length > (out.length ? limit : first || limit) && cur) {
         out.push(cur.trim());
         cur = p;
       } else cur += " " + p;
@@ -104,82 +124,57 @@
 
   /* ---------- natural voice (server: /api/tts) ---------- */
   const TTS_URL = "/api/tts";
-  let ttsOk = true; // switched off for this page if the endpoint isn't available
+  let ttsRetryAt = 0; // after a failure, use the browser voice until this time
   let run = 0; // bumps on every stop/speak so stale audio never plays
-  let controller = null;
-  let audioEl = null;
+  let clips = []; // audio being generated for the current reply
+  let chain = Promise.resolve(); // plays one piece after another
+  let queued = 0;
+  let robot = false; // this reply has switched to the browser voice
 
-  function fetchTts(text, signal, cacheable) {
-    const req = cacheable
-      ? fetch(TTS_URL + "?text=" + encodeURIComponent(text), { signal })
-      : fetch(TTS_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-          signal,
-        });
-    return req.then((r) => {
-      const type = r.headers.get("content-type") || "";
-      if (!r.ok || !/audio/.test(type)) {
-        // Not configured / no credit / blocked: use the browser voice for the
-        // rest of this visit instead of waiting on the server each time.
-        if (r.status >= 400) ttsOk = false;
-        throw new Error("tts " + r.status);
-      }
-      return r.blob();
-    });
-  }
-
-  function playBlob(blob, myRun) {
-    return new Promise((resolve, reject) => {
-      if (myRun !== run) return resolve();
-      const url = URL.createObjectURL(blob);
-      const a = new Audio(url);
-      audioEl = a;
-      const done = (ok) => {
-        URL.revokeObjectURL(url);
-        if (audioEl === a) audioEl = null;
-        ok ? resolve() : reject(new Error("play"));
-      };
-      a.onended = () => done(true);
-      a.onerror = () => done(false);
-      a.play().then(() => setSpeaking(true), () => done(false));
-    });
-  }
-
-  // Natural voice for `text`; pieces are generated in parallel and played in
-  // order. Falls back to the browser voice for whatever could not be played.
-  async function speakNatural(text, firstBlobPromise) {
+  // Speak `text` after whatever is already queued. Its audio starts being
+  // generated now and plays while it is still arriving (js/voice-player.js).
+  function enqueue(text) {
     const myRun = run;
-    controller = new AbortController();
-    const signal = controller.signal;
-    const pieces = firstBlobPromise ? [text] : chunk(text, 320).slice(0, 10);
-    const blobs = firstBlobPromise ? [firstBlobPromise] : pieces.map((p) => fetchTts(p, signal, false));
-    blobs.forEach((b) => b.catch(() => {})); // avoid unhandled rejections
-    for (let i = 0; i < pieces.length; i++) {
-      if (myRun !== run) return;
+    const isLive = () => myRun === run;
+    const clip = Date.now() >= ttsRetryAt ? window.NivaraVoice.open(text) : null;
+    if (clip) clips.push(clip);
+    queued++;
+    chain = chain.then(async () => {
+      if (!isLive()) return;
       try {
-        const blob = await blobs[i];
-        await playBlob(blob, myRun);
-      } catch (_) {
-        if (myRun !== run) return;
-        speakBrowser(pieces.slice(i).join(" "));
-        return;
+        if (robot || !clip) throw new Error("browser voice");
+        await window.NivaraVoice.play(clip, isLive, () => setSpeaking(true));
+      } catch (err) {
+        if (!isLive()) return;
+        // Not configured / over the limit / blocked: use the browser voice for
+        // a minute instead of waiting on the server each time, then try again.
+        if (err && err.status >= 400) ttsRetryAt = Date.now() + 60000;
+        robot = true;
+        speakBrowser(text);
       }
-    }
-    if (myRun === run) setSpeaking(false);
+      if (isLive() && --queued === 0 && !robot) setSpeaking(false);
+    });
+  }
+
+  function speakNatural(text) {
+    // Few, long pieces: the voice service allows only a few requests a minute.
+    chunk(text, 900).slice(0, 8).forEach(enqueue);
   }
 
   /* ---------- browser voice (fallback) ---------- */
+  const SCRIPTS = [[/[\u0900-\u097F]/, "hi-IN"], [/[\u0C80-\u0CFF]/, "kn-IN"], [/[\u0B80-\u0BFF]/, "ta-IN"], [/[\u0C00-\u0C7F]/, "te-IN"], [/[\u0D00-\u0D7F]/, "ml-IN"], [/[\u0980-\u09FF]/, "bn-IN"], [/[\u0A80-\u0AFF]/, "gu-IN"]];
+  const scriptLang = (text) => (SCRIPTS.find(([re]) => re.test(text)) || [])[1];
   function speakBrowser(text) {
     const pieces = chunk(text, 200);
     pieces.forEach((piece, i) => {
       const u = new SpeechSynthesisUtterance(piece);
-      if (voice) {
+      const other = scriptLang(piece);
+      if (other) u.lang = other; // e.g. a reply in Hindi or Kannada
+      else if (voice) {
         u.voice = voice;
         u.lang = voice.lang;
       } else u.lang = "en-IN";
-      u.rate = 0.85; // slow, calm, conversational pace
+      u.rate = 0.95; // calm, conversational pace
       u.pitch = 1;
       if (i === 0) u.onstart = () => setSpeaking(true);
       if (i === pieces.length - 1) {
@@ -192,29 +187,49 @@
 
   function stop() {
     run++;
-    if (controller) {
-      try {
-        controller.abort();
-      } catch (_) {}
-      controller = null;
-    }
-    if (audioEl) {
-      try {
-        audioEl.pause();
-      } catch (_) {}
-      audioEl = null;
-    }
+    clips.forEach((c) => c.abort());
+    clips = [];
+    chain = Promise.resolve();
+    queued = 0;
+    robot = false;
+    early = null;
+    window.NivaraVoice.stop();
     try {
       synth.cancel();
     } catch (_) {}
     setSpeaking(false);
   }
 
-  function speak(text, preparedBlob) {
+  function speak(text) {
     if (!enabled || !text) return;
     stop();
-    if (ttsOk) speakNatural(text, preparedBlob);
-    else speakBrowser(text);
+    speakNatural(text);
+  }
+
+  // The welcome is ready-made audio, so it plays at once.
+  function speakIntro() {
+    if (!enabled) return;
+    stop();
+    const myRun = run;
+    const isLive = () => myRun === run;
+    prepareIntro();
+    introAudio
+      .then((blob) => window.NivaraVoice.playBlob(blob, isLive, () => setSpeaking(true)))
+      .then(() => isLive() && setSpeaking(false))
+      .catch(() => isLive() && speakBrowser(INTRO));
+  }
+
+  /* ---------- start on the first sentence while the reply is typed ---------- */
+  let early = null; // { bubble, said }
+
+  function speakEarly(bubble) {
+    if (!enabled || (early && early.bubble === bubble)) return;
+    // A finished sentence is one that already has more text after it.
+    const m = /^(.{24,}?[.!?])\s+\S/.exec(bubbleToText(bubble));
+    if (!m || m[1].length > 300) return;
+    stop();
+    early = { bubble, said: m[1] };
+    enqueue(m[1]);
   }
 
   // The welcome never changes, so fetch its audio early (cached at the edge)
@@ -222,7 +237,11 @@
   let introAudio = null;
   function prepareIntro() {
     if (introAudio || !enabled) return;
-    introAudio = fetchTts(INTRO, undefined, true);
+    introAudio = window.NivaraVoice.recorded(INTRO).then((saved) => saved ||
+      fetch(TTS_URL + "?v=m2&text=" + encodeURIComponent(INTRO)).then((r) => {
+        if (!r.ok || !/audio/.test(r.headers.get("content-type") || "")) throw new Error("tts " + r.status);
+        return r.blob();
+      }));
     introAudio.catch(() => {
       introAudio = null; // try again next time the chat opens
     });
@@ -266,6 +285,12 @@
     const text = bubbleToText(bubble);
     if (!text) return;
     spoken.add(bubble);
+    if (text === INTRO) return; // the recording is played when the chat opens
+    if (early && early.bubble === bubble && text.startsWith(early.said)) {
+      const rest = text.slice(early.said.length).trim(); // the beginning is already being spoken
+      if (rest) speakNatural(rest);
+      return;
+    }
     speak(text);
   }
 
@@ -298,6 +323,10 @@
     });
 
     new MutationObserver((records) => {
+      // The reply was withdrawn while being typed: stop reading it.
+      if (early && !early.bubble.isConnected) stop();
+      const typing = msgs.querySelector(".cb-bubble.cb-streaming");
+      if (typing) speakEarly(typing);
       records.forEach((r) => {
         if (r.type === "attributes") {
           if (r.target.classList && r.target.classList.contains("cb-bubble")) maybeSpeak(r.target);
@@ -330,8 +359,7 @@
       msgs.querySelectorAll(".cb-row.bot .cb-bubble").forEach((b) => spoken.add(b));
       // Every time the chat is opened, greet with the spoken welcome.
       if (enabled) {
-        prepareIntro();
-        speak(INTRO, introAudio);
+        speakIntro();
       }
     });
     const form = root.querySelector("#cbForm");
