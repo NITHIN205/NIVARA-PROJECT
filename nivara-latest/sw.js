@@ -71,3 +71,21 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== self.location.origin || SKIP.test(url.pathname) || e.request.headers.has("range")) return;
   e.respondWith(answer(e, url));
 });
+
+/* ---------- phone notifications (js/phone-updates.js, api/_lib/push.js) ---------- */
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* shown with the default words */ }
+  e.waitUntil(self.registration.showNotification(String(m.title || "NIVARA"), {
+    body: String(m.body || "Your report has an update."), tag: m.tag || undefined, renotify: Boolean(m.tag),
+    icon: here("assets/icons/app-192.png"),
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = here("my-reports.html");
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((tabs) => {
+    const tab = tabs.find((t) => new URL(t.url).pathname === new URL(url).pathname);
+    return tab ? tab.focus() : self.clients.openWindow(url);
+  }));
+});

@@ -55,7 +55,7 @@ test("every home-page section is its own passage with its anchor", async () => {
 test("forms, dropdowns, buttons and dialogs are described", async () => {
   const ix = await getIndex();
   const all = ix.chunks.filter((c) => c.kind === "page").map((c) => c.text).join("\n");
-  assert.match(all, /\[Dropdown #districtSelect[^\]]*Ridge District \(value "ridge"\) \| Harbour Belt/);
+  assert.match(all, /\[Dropdown #queueSort[^\]]*Newest first/);
   assert.match(all, /\[Input type=range "Weekly public-transport trips[^\]]*name=trips\] \(min=0, max=20/);
   assert.match(all, /\[Button #modalClose: "Close"/);
   assert.match(all, /dialog\/modal/);
@@ -72,7 +72,7 @@ test("site map lists all pages and sections", async () => {
 test("retrieval finds the right place for natural questions", async () => {
   const cases = [
     ["how does the sustainability calculator work", /calculator|quieter impact|initCalculator/i],
-    ["what are the districts in live city", /See the city as a system|city-simulation/i],
+    ["what does the live city section show", /as it is right now|live-city/i],
     ["how do I reset my password", /Reset your password/i],
     ["how are duplicate photos detected", /duplicate/i],
     ["what are the six pillars of SDG 11", /Six pillars/i],
@@ -105,8 +105,8 @@ test("implementation questions surface the actual code", async () => {
 });
 
 test("current page and section boost relevant passages", async () => {
-  const plain = await top("what does this number mean");
-  const boosted = await top("what does this number mean", { page: "index.html", section: "#live-city" });
+  const plain = await top("what is updated here");
+  const boosted = await top("what is updated here", { page: "index.html", section: "#live-city" });
   assert.ok(boosted.length);
   assert.notEqual(titles(plain), titles(boosted));
 });

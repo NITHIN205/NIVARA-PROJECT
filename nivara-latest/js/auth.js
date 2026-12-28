@@ -142,10 +142,13 @@ export function registerCitizen({ name, email, phone, password, ward }) {
   return createSession("citizen", user);
 }
 
+/** Citizens' names are shown in capitals, also for accounts made before that. */
+const shownName = (role, name) => (role === "authority" ? name : String(name || "").toUpperCase());
+
 export function createSession(role, user) {
   const session = {
     role: role === "authority" ? "authority" : "citizen",
-    name: user.name || "NIVARA user",
+    name: shownName(role, user.name) || "NIVARA user",
     email: user.email || "",
     employeeId: user.employeeId || "",
     department: user.department || "",
@@ -161,7 +164,7 @@ export function createSession(role, user) {
 export function getSession() {
   try {
     const value = JSON.parse(localStorage.getItem(SESSION_KEY));
-    return value && value.role ? value : null;
+    return value && value.role ? { ...value, name: shownName(value.role, value.name) } : null;
   } catch {
     return null;
   }

@@ -212,6 +212,7 @@ async function sendChanges(me) {
     if (!report) continue;
     let base = state.base[id];
     if (base && !changedFields(report, base).length) continue;
+    if (base && !me.key && !me.officer) continue; // signed out: a change waits here until its person is back
     if (!base && !(await readyToSend(report))) continue; // already reported by someone else
     if (!base) report = readReports().find((r) => r.id === id) || report;
     await uploadPhotos(report);
@@ -250,6 +251,9 @@ function typing() {
   const el = document.activeElement;
   return Boolean(el && el.tagName === "TEXTAREA" && el.value);
 }
+
+// Tells the page (js/live-city.js) that the shared reports were just looked up.
+const looked = (ok) => window.dispatchEvent(new CustomEvent("nivara:synced", { detail: { ok } }));
 
 async function sync() {
   if (running) { again = true; return; }
@@ -291,6 +295,7 @@ async function sync() {
           more = r.more;
         }
         saveState();
+        looked(true);
       }
       if (getSession()?.role === "authority" && !me.officer) warnOfficer();
       await sendChanges(me);
@@ -299,6 +304,7 @@ async function sync() {
     if (err?.again) warnOfficer();
     // Offline or busy: everything stays saved here and is sent next time.
     else console.warn("NIVARA: shared database not reached, will retry.", err);
+    looked(false);
   } finally {
     running = false;
   }

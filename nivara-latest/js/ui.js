@@ -46,6 +46,7 @@ export function mountNav(active) {
         <ul class="nav-links" id="navLinks">
           <li><a href="index.html"${page === "home" ? ' class="is-active"' : ""}>Home</a></li>
           <li><a href="index.html#explore"${page === "explore" ? ' class="is-active"' : ""}>SDG 11</a></li>
+          <li><a href="index.html#updates">Updates</a></li>
           <li><a href="index.html#news">City news</a></li>
           <li><a href="map.html"${page === "map" ? ' class="is-active"' : ""}>Map</a></li>
           <li><a href="my-reports.html"${page === "my-reports" ? ' class="is-active"' : ""}>My reports</a></li>

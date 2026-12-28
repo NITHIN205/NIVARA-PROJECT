@@ -467,7 +467,25 @@ function boot() {
     return 2 * R * Math.asin(Math.sqrt(h));
   }
 
+  // A pothole is only saved with its place, so it can be found and repaired.
+  // Without one, a tap asks the phone where it is and saves once it answers.
+  let askingPlace = false, lastAsked = 0;
+  function needPlace(severity, auto) {
+    if (askingPlace || (auto && Date.now() - lastAsked < 20000)) return;
+    lastAsked = Date.now();
+    const notSaved = (why) => showToast(`This pothole was not saved. ${why}`, "warning", "Location needed");
+    if (auto) return notSaved("Waiting for a GPS signal.");
+    if (!("geolocation" in navigator)) return notSaved("This device cannot give its location.");
+    askingPlace = true;
+    showToast("Getting your location…", "info", "One moment");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { askingPlace = false; onPosition(pos); fix.at = Date.now(); logPothole(severity); },
+      (err) => { askingPlace = false; notSaved(err.code === 1 ? "Allow location for this site, then tap again." : "There is no GPS signal yet. Try again in the open."); },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 12000 });
+  }
+
   function logPothole(severity, { auto = false, peakValue = 0, camera = null } = {}) {
+    if (!demoRunning && (!fix || (!driving && Date.now() - fix.at > 60000))) return needPlace(severity, auto);
     const s = SEVERITY[severity];
     const charge = GOVERNMENT_CHARGE[severity];
     const here = fix ? { lat: fix.lat, lng: fix.lng } : null;

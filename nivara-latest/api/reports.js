@@ -25,6 +25,11 @@ const crypto = require("node:crypto");
 const rules = require("./_lib/report-rules.js");
 const { redisEnv } = require("./_lib/redis-env.js");
 const { checkOfficer } = require("./_lib/officers.js");
+const mail = require("./_lib/mail.js");
+const phone = require("./_lib/push.js");
+const sms = require("./_lib/sms.js");
+const telegram = require("./_lib/telegram.js");
+const whatsapp = require("./_lib/whatsapp.js");
 
 const PRE = "nivara:db:";
 const docKey = (id) => `${PRE}r:${id}`;
@@ -107,7 +112,7 @@ async function pull(redis, body, who) {
   return { ok: true, reports, cursor, more: ids.length === PAGE };
 }
 
-async function push(redis, body, who) {
+async function push(redis, body, who, deps) {
   const id = String(body.id || "");
   if (!rules.ID_RE.test(id) || rules.SAMPLE_RE.test(id)) return [400, { ok: false, error: "bad_id" }];
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -132,7 +137,12 @@ async function push(redis, body, who) {
       if (JSON.stringify(next) === JSON.stringify(current.doc)) return [200, { ok: true, report: reply(current.rev, current.doc) }];
     }
     const rev = await redis.eval(SAVE, [docKey(id), LOG, SEQ], [current ? current.rev : "", JSON.stringify(next), id]);
-    if (Number(rev) > 0) return [200, { ok: true, report: reply(rev, next) }];
+    if (Number(rev) > 0) {
+      // Status email, phone notification, SMS, Telegram and WhatsApp, if the reporter asked for them.
+      const change = [redis, current && current.doc, next, who, deps];
+      await Promise.all([mail.notify(...change), phone.notify(...change), sms.notify(...change), telegram.notify(...change), whatsapp.notify(...change)]);
+      return [200, { ok: true, report: reply(rev, next) }];
+    }
   }
   return [409, { ok: false, error: "busy" }];
 }
@@ -175,7 +185,7 @@ function createHandler(deps = {}) {
       if (auth && !officer) return send(res, 401, { ok: false, error: "sign_in_again" });
       const who = { officer, key: rules.KEY_RE.test(body.key || "") ? body.key : "" };
       if (mode === "pull") return send(res, 200, await pull(client, body, who));
-      if (mode === "push") return send(res, ...(await push(client, body, who)));
+      if (mode === "push") return send(res, ...(await push(client, body, who, { env, send: deps.send, sendPush: deps.sendPush, sendSms: deps.sendSms, telegramApi: deps.telegramApi, whatsappApi: deps.whatsappApi })));
       if (mode === "photo") return send(res, ...(await photo(client, body)));
       if (mode === "officer") {
         const found = checkOfficer(body.employeeId, body.code);

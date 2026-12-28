@@ -283,10 +283,13 @@ function completeSignIn(session, message) {
   const target = session.role === "citizen" && safeNext ? safeNext : REDIRECT[session.role];
   // Play the "Rendering the city" loader on the way out. Home shows the same
   // loader as it opens, so it carries on there; other pages get it in full here.
-  setTimeout(() => {
+  // Leaving the page would close the browser's "Allow notifications?" question
+  // (js/auto-updates.js), so wait for the answer, but not for long.
+  const answered = Promise.race([Promise.resolve(window.nivaraAsking), new Promise((r) => setTimeout(r, 15000))]);
+  setTimeout(() => answered.then(() => {
     if (window.NivaraLoader) window.NivaraLoader.go(target, { continues: target === REDIRECT.citizen });
     else location.href = target;
-  }, 700);
+  }), 700);
 }
 
 /* ------------------------------------------------------------- form flows */
@@ -347,7 +350,7 @@ function bindCitizenSignup() {
     const button = $("button[type='submit']", form);
     withLoading(button, () => {
       const session = registerCitizen({
-        name: name.value.trim(),
+        name: name.value.trim().toUpperCase(),
         email: email.value.trim(),
         phone: phone.value.trim(),
         password: pw.value,

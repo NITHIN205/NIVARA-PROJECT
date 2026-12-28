@@ -17,6 +17,19 @@ This folder is the complete current site, as deployed on Vercel.
   from the phone camera and known reports.
 - **City news** (`api/news.js`, `js/news.js`): Bengaluru weather, air quality
   and headlines from the newspapers' own feeds, refreshed every hour.
+- **Live City** (`js/live-city.js`): the shared reports on a live map with
+  Google Map and Satellite views, six numbers and a feed of what just happened.
+  Opening a report flies in to its exact spot.
+- **Automatic status updates** by email, Telegram and pop-up when a report is
+  received, assigned, being repaired or fixed (`api/email-updates.js`,
+  `api/_lib/mail.js`, `api/_lib/telegram.js`, `api/_lib/push.js`,
+  `js/auto-updates.js`), and as iPhone messages from a Mac
+  (`scripts/imessage-updates.cjs`). SMS and WhatsApp are prepared but not
+  switched on.
+- **Updates section** on the home page (`js/sms-demo.js`): a demonstration of
+  the updates as text messages. The messages are examples; no SMS is sent.
+- **Sign-out on close** (`js/session-guard.js`): closing the website signs the
+  person out; accounts and reports are kept.
 - **NIVARA Guide chatbot** (`js/chatbot.js`, `api/chat.js`) with spoken replies.
 - **One natural voice** for the chatbot, the popups and Drive mode
   (`api/tts.js`, `js/voice-player.js`, recordings in `assets/voice`).

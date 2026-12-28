@@ -93,7 +93,7 @@
         "**NIVARA** is an academic exhibition platform for **UN Sustainable Development Goal 11 — Sustainable Cities & Communities**.\n" +
         "• Tagline: **Reimagining Tomorrow. Sustaining Today.**\n" +
         "• Sections: SDG 11 pillars, urban Challenges, a Live City dashboard, Solutions, a civic-reporting portal, and a sustainability Calculator.\n" +
-        "• All metrics, maps, and reports are **demonstration data** — nothing is connected to municipal sensors or government services.",
+        "• NIVARA is an **academic demonstration** — it is not connected to municipal sensors or government services.",
       chips: [
         { label: "Explore SDG 11", to: "#explore" },
         { label: "Read About", to: "#about" },
@@ -270,14 +270,14 @@
       title: "Live City dashboard",
       terms: {
         "live city": 6, "live city intelligence": 6, dashboard: 3, kpi: 3, "air quality": 3,
-        district: 2, simulation: 2, charts: 2, "city status": 4, metrics: 1, canvas: 2,
+        "happening now": 5, satellite: 3, "open issues": 4, "busiest area": 4, "city status": 4, metrics: 1,
       },
       reply:
-        "The **Live City** section is a dashboard of demonstration data (not live sensors):\n" +
-        "• Pick a **district** — Ridge District, Harbour Belt, or Meadow Arc\n" +
-        "• Pick a **time of day** — Morning, Peak commute, or Night operations\n" +
-        "• KPI tiles, two canvas charts (air index trend, energy vs mobility), and the district canvas all update together\n" +
-        "Values refresh whenever you change a filter.",
+        "The **Live City** section shows the reports people have sent to NIVARA, updated every few seconds:\n" +
+        "• **Numbers** — open issues, fixed this week, average time to fix, most reported problem, busiest area, and Bengaluru's air quality now\n" +
+        "• **Map** — red pins are open, amber are in progress, green are fixed. Click a pin for its details, use the colour buttons to filter, or switch to **Satellite**\n" +
+        "• **Happening now** — the latest reports and repairs\n" +
+        "While there are few real reports with a location, the map also shows a few pins labelled **Example report**. They are not counted in the numbers.",
       chips: [
         { label: "See the live city", to: "#live-city" },
         { label: "Is this real data?", ask: "Is the data real?" },
@@ -719,7 +719,7 @@
           recent: reports.slice(0, 12).map((r) => ({
             id: r.id, title: clip(r.title, 60), category: r.category, status: r.status, priority: r.priority,
             ward: r.ward, location: clip(r.location, 60), reportedAt: r.reportedAt, public: r.isPublic,
-            mine: !!(ctx.session && r.reporter && r.reporter === ctx.session.name),
+            mine: !!(ctx.session && r.reporter && r.reporter.toLowerCase() === String(ctx.session.name).toLowerCase()),
           })),
         };
       }

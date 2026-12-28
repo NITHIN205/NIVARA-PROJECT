@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NIVARA — Sustainable Cities & Communities</title>
+    <script src="js/session-guard.js?v=20261228s"></script>
+    <title>NIVARA — SUSTAINABLE CITIES & COMMUNITIES</title>
     <meta name="description" content="NIVARA is a dynamic platform exploring UN Sustainable Development Goal 11: Sustainable Cities and Communities — inclusive, safe, resilient, and sustainable urban futures." />
     <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,10 +13,12 @@
 
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
-    <link rel="stylesheet" href="css/responsive.css?v=20261228d" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261228u" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
     <link rel="stylesheet" href="css/chatbot.css?v=20261020g" />
     <link rel="stylesheet" href="css/news.css?v=20261227n" />
+    <link rel="stylesheet" href="css/live-city.css?v=20261228z" />
+    <link rel="stylesheet" href="css/sms-demo.css?v=20261228a" />
     <script>
     // Opening or refreshing the site always starts at the top of the home page,
     // even if the browser remembers an old address such as index.html#news. Links
@@ -56,6 +59,7 @@
           <li><a href="#explore">SDG 11</a></li>
           <li><a href="#challenges">Challenges</a></li>
           <li><a href="#live-city">Live City</a></li>
+          <li><a href="#updates">Updates</a></li>
           <li><a href="#news">City news</a></li>
           <li><a href="map.html">Map</a></li>
           <li><a href="my-reports.html">My reports</a></li>
@@ -175,41 +179,57 @@
       <section class="section" id="live-city">
         <div class="wrap">
           <div class="section-head reveal">
-            <p class="kicker">Live city intelligence</p>
-            <h2>See the city as a system, not a skyline.</h2>
-            <p class="lede">Labelled demonstration data showing how operators might watch air, energy, water, waste, movement, and canopy. Not connected to municipal sensors.</p>
+            <p class="kicker">Live city</p>
+            <h2>Bengaluru, as it is right now.</h2>
+            <p class="lede">What people are reporting, what is being repaired and what has been fixed, updated on its own every few seconds.</p>
           </div>
-          <div class="dash-controls">
-            <label><span class="sr-only">District</span>
-              <select id="districtSelect">
-                <option value="ridge">Ridge District</option>
-                <option value="harbour">Harbour Belt</option>
-                <option value="meadow">Meadow Arc</option>
-              </select>
-            </label>
-            <label><span class="sr-only">Time of day</span>
-              <select id="timeSelect">
-                <option value="morning">Morning</option>
-                <option value="peak">Peak commute</option>
-                <option value="night" selected>Night operations</option>
-              </select>
-            </label>
-            <p class="demo-note" id="sysStatus">System: simulation idle</p>
+          <div data-live-city></div>
+        </div>
+      </section>
+
+      <!-- UPDATES: example text messages, played by js/sms-demo.js. Nothing is sent. -->
+      <section class="section" id="updates">
+        <div class="wrap sms">
+          <div>
+            <p class="kicker">SMS updates</p>
+            <h2>A text at every step.</h2>
+            <p class="lede">No app and no internet needed. The phone in your pocket tells you what is happening to your report.</p>
+            <ol class="sms-steps">
+              <li><b>Report received</b><span>You know it reached the right team.</span></li>
+              <li><b>Officer assigned</b><span>You know who is responsible.</span></li>
+              <li><b>Repair started</b><span>You know work has really begun.</span></li>
+              <li><b>You check the fix</b><span>It closes only when a citizen agrees.</span></li>
+            </ol>
           </div>
-          <div class="dash-layout">
-            <div>
-              <div class="kpi-grid" id="kpiGrid"></div>
-              <div class="charts">
-                <div class="glass chart-box"><small class="kicker">Air index trend</small><canvas id="airChart" width="480" height="160" aria-label="Air quality demonstration chart"></canvas></div>
-                <div class="glass chart-box"><small class="kicker">Energy vs mobility</small><canvas id="mixChart" width="480" height="160" aria-label="Energy and mobility demonstration chart"></canvas></div>
+          <figure class="sms-figure">
+            <div class="sms-phone">
+              <div class="sms-screen">
+                <canvas class="sms-wall" aria-hidden="true"></canvas>
+                <div class="sms-status"><span>City Mobile</span><svg viewBox="0 0 52 14" width="52" height="14" fill="currentColor" aria-hidden="true"><path d="M0 9h3v4H0zM5 6.5h3V13H5zM10 4h3v9h-3zM15 1h3v12h-3z"/><rect x="26" y="2" width="21" height="10" rx="3" fill="none" stroke="currentColor" opacity=".6"/><rect x="28" y="4" width="14" height="6" rx="1.5"/><path d="M48.5 5.5v3c.9-.3 1.5-.8 1.5-1.5s-.6-1.2-1.5-1.5z" opacity=".6"/></svg></div>
+                <p class="sms-clock" aria-hidden="true">9:41</p>
+                <p class="sms-date" aria-hidden="true">&nbsp;</p>
+                <ol class="sms-cards" aria-label="Example text messages">
+                  <li>
+                    <img src="assets/icons/app-192.png" alt="" width="36" height="36" />
+                    <div><p class="sms-from"><b>NIVARA</b><time>9:41</time></p><p>Report <span>NVR-7K2QD</span> received. We aim to fix it within 12 hours.</p></div>
+                  </li>
+                  <li>
+                    <img src="assets/icons/app-192.png" alt="" width="36" height="36" />
+                    <div><p class="sms-from"><b>NIVARA</b><time>9:58</time></p><p>S. Nair from Roads & Civil Works is now responsible for your report.</p></div>
+                  </li>
+                  <li>
+                    <img src="assets/icons/app-192.png" alt="" width="36" height="36" />
+                    <div><p class="sms-from"><b>NIVARA</b><time>11:20</time></p><p>Repair work has started on 1st Main Road.</p></div>
+                  </li>
+                  <li>
+                    <img src="assets/icons/app-192.png" alt="" width="36" height="36" />
+                    <div><p class="sms-from"><b>NIVARA</b><time>4:05</time></p><p>The officer says it is fixed. Is it? Please check and tell us.</p></div>
+                  </li>
+                </ol>
               </div>
             </div>
-            <aside class="glass" style="padding:18px">
-              <div class="sys-status"><strong>District canvas</strong><span class="badge" id="simBadge">Demo data</span></div>
-              <svg class="city-map" id="cityMap" viewBox="0 0 400 280" role="img" aria-label="Stylized district map"></svg>
-              <p class="demo-note">Nodes glow with the selected district profile. Values refresh when filters change.</p>
-            </aside>
-          </div>
+            <figcaption>Demonstration with example messages. No SMS is sent.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -437,10 +457,13 @@
 
     <script type="module" src="js/main.js?v=20261020e"></script>
     <script type="module" src="js/news.js?v=20261227p"></script>
-    <script type="module" src="js/sync.js?v=20261226y"></script>
+    <script type="module" src="js/live-city.js?v=20261228z"></script>
+    <script type="module" src="js/sms-demo.js?v=20261228b"></script>
+    <script type="module" src="js/sync.js?v=20261228e"></script>
+    <script type="module" src="js/auto-updates.js?v=20261228a"></script>
     <script src="js/logo-replay.js?v=20261207b" defer></script>
     <script src="js/page-loader.js?v=20261227a" defer></script>
-    <script src="js/chatbot.js?v=20261227z" defer></script>
+    <script src="js/chatbot.js?v=20261228f" defer></script>
     <script src="js/voice-player.js?v=20261228b" defer></script>
     <script src="js/chatbot-voice.js?v=20261228a" defer></script>
   </body>

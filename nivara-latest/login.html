@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="js/session-guard.js?v=20261228s"></script>
     <title>Sign in | NIVARA</title>
     <meta name="description" content="Sign in to NIVARA as a citizen to report civic issues, or as city authority to triage and resolve them." />
     <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
@@ -135,7 +136,7 @@
               <div class="auth-field">
                 <div class="auth-field__box">
                   <svg class="auth-field__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.4" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                  <input class="auth-input auth-input--icon" id="signupName" type="text" placeholder=" " autocomplete="name" required />
+                  <input class="auth-input auth-input--icon" id="signupName" type="text" style="text-transform:uppercase" placeholder=" " autocomplete="name" required />
                   <label for="signupName">Full name</label>
                 </div>
                 <p class="auth-error" role="alert"></p>
@@ -188,7 +189,7 @@
 
               <label class="auth-check">
                 <input type="checkbox" id="signupTerms" />
-                <span>I agree to the NIVARA community guidelines and understand my reports are saved in NIVARA's shared database, where officers can see them. Public reports are visible to everyone.</span>
+                <span>I agree to the NIVARA community guidelines and understand my reports are saved in NIVARA's shared database, where officers can see them. Public reports are visible to everyone. NIVARA will email me about my reports.</span>
               </label>
 
               <button class="btn btn-primary btn-auth" type="submit">Create my account →</button>
@@ -397,7 +398,8 @@
 
     <div class="toast-stack" data-toast-stack aria-live="polite"></div>
 
-    <script type="module" src="js/login.js?v=20261226s"></script>
+    <script type="module" src="js/login.js?v=20261228b"></script>
+    <script type="module" src="js/auto-updates.js?v=20261228a"></script>
     <script type="module" src="js/offline.js?v=20261226y"></script>
   </body>
 </html>

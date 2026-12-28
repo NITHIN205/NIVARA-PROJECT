@@ -67,6 +67,21 @@
   body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-cta { font-size: 0.8rem; }
 }
 
+/* With Updates in the menu the words sit a little closer, so that About never
+   reaches the Sign in or account button. */
+@media (min-width: 1141px) {
+  body:not([data-page]) .nav-inner:not(:has([data-nav-account])) .nav-links { gap: 12px; }
+  body[data-page] .nav-inner:has([data-nav-account]) .nav-links { gap: 15px; }
+}
+@media (min-width: 1280px) {
+  body:not([data-page]) .nav-inner:not(:has([data-nav-account])) .nav-links { gap: 14px; }
+  body:not([data-page]) .nav-inner:not(:has([data-nav-account])) .nav-links a { font-size: 0.84rem; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links { gap: 11px; }
+  body:not([data-page]) .nav-inner:has([data-nav-account]) .nav-links a { font-size: 0.76rem; }
+  body[data-page] .nav-inner:has([data-nav-account]) .nav-links { gap: 15px; }
+  body[data-page] .nav-inner:has([data-nav-account]) .nav-links a { font-size: 0.86rem; }
+}
+
 @media (max-width: 1140px) {
   .nav-links {
     position: fixed; inset: 64px 0 auto 0; flex-direction: column; gap: 0;

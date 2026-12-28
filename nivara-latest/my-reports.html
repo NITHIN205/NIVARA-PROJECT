@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script src="js/session-guard.js?v=20261228s"></script>
     <title>My reports | NIVARA</title>
     <meta name="description" content="Track the civic issues you reported to NIVARA and follow their progress." />
     <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
@@ -12,10 +13,13 @@
 
     <link rel="stylesheet" href="css/style.css?v=20261020e" />
     <link rel="stylesheet" href="css/animations.css?v=20261020e" />
-    <link rel="stylesheet" href="css/responsive.css?v=20261228d" />
+    <link rel="stylesheet" href="css/responsive.css?v=20261228u" />
     <link rel="stylesheet" href="css/pages.css?v=20261020e" />
     <link rel="stylesheet" href="css/verify.css?v=20261224v" />
     <link rel="stylesheet" href="css/ai.css?v=20261224b" />
+    <link rel="stylesheet" href="css/email-updates.css?v=20261228t" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="assets/icons/app-192.png" />
   </head>
   <body data-page="my-reports">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -42,6 +46,8 @@
           <div class="map-filters" id="statusFilters"></div>
         </div>
 
+        <section class="glass mail-updates" id="whatsappUpdates" aria-label="WhatsApp messages" hidden></section>
+        <section class="glass mail-updates" id="smsUpdates" aria-label="SMS updates" hidden></section>
         <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:22px" id="reportStats"></div>
         <div class="reports-grid" id="reportsGrid"></div>
       </div>
@@ -58,6 +64,9 @@
 
     <script type="module" src="js/my-reports.js?v=20261226y"></script>
     <script type="module" src="js/sync.js?v=20261226y"></script>
+    <script type="module" src="js/auto-updates.js?v=20261228a"></script>
+    <script type="module" src="js/whatsapp-updates.js?v=20261228w"></script>
+    <script type="module" src="js/sms-updates.js?v=20261228s"></script>
     <script src="js/page-loader.js?v=20261227a" defer></script>
   </body>
 </html>
